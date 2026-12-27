@@ -1,8 +1,8 @@
 .DS_Store
-*.xcodeproj
 build/
 Payload/
 *.ipa
 DerivedData/
 .swiftpm/
 xcuserdata/
+*.xcuserstate
