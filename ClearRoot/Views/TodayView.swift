@@ -26,11 +26,10 @@ struct TodayView: View {
                     }
 
                     if isRegularWidth {
-                        // iPhone Duo 7.6" Inner Display: Balanced 2-Column Apple + Nerdy Pixel Layout
+                        // iPhone Duo 7.6" Inner Display: Balanced 2-Column Layout
                         HStack(alignment: .top, spacing: 14) {
                             VStack(spacing: 12) {
                                 heroTrioCard(centerSize: 124)
-                                bioTelemetryStrip
                                 cleanStreakMatrixCard
                             }
                             .frame(maxWidth: .infinity)
@@ -42,10 +41,9 @@ struct TodayView: View {
                             .frame(maxWidth: .infinity)
                         }
                     } else {
-                        // iPhone Duo 5.4" Outer Display & Standard iPhone: Balanced Compact Column
+                        // iPhone Duo 5.4" Outer Display & Standard iPhone: Clean Balanced Column
                         VStack(spacing: 12) {
                             heroTrioCard(centerSize: 110)
-                            bioTelemetryStrip
                             bodyDispatchCard(showFunFact: true)
                             cleanStreakMatrixCard
                         }
@@ -119,9 +117,15 @@ struct TodayView: View {
         let wilted = store.isWilted
         let checkedIn = store.isCheckedInToday
 
-        let buttonTitle: String = wilted ? "REVIVE PLANT" : (checkedIn ? "CHECKED IN ✓" : "CLEAN TODAY")
-        let buttonBg: Color = wilted ? CRTheme.amber : (checkedIn ? Color(.tertiarySystemGroupedBackground) : CRTheme.emerald)
-        let buttonFg: Color = wilted ? Color.black : (checkedIn ? CRTheme.emerald : Color.white)
+        let buttonTitle: String = wilted
+            ? "Revive Plant · Back on Track"
+            : (checkedIn ? "Day \(stats.wholeDays) Locked Clean" : "Clean Today · Water Plant")
+        let buttonBadge: String = wilted
+            ? "24H CARE"
+            : (checkedIn ? "CHECKED IN ✓" : "DAY \(String(format: "%02d", stats.wholeDays))")
+        let buttonIcon: String = wilted
+            ? "arrow.clockwise"
+            : (checkedIn ? "checkmark.circle.fill" : "sparkles")
 
         return VStack(spacing: 0) {
             VStack(spacing: 12) {
@@ -205,29 +209,66 @@ struct TodayView: View {
 
             Divider()
 
-            HStack(spacing: 12) {
-                Text(wilted ? "One slip does not erase your roots. Revive when back on track." : stage.summary)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-
-                Spacer(minLength: 4)
+            // Expanded untruncated stage description + prominent aesthetic full-width CTA button
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(wilted ? "\(plant.commonName) · Wilted" : "\(plant.commonName) · \(stage.name)")
+                        .font(.subheadline.weight(.semibold))
+                    Text(wilted ? "One slip does not erase your roots. Stay clean 24h and revive your plant." : stage.summary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 Button {
                     waterBurstCount += 1
                     store.checkInCleanToday()
                 } label: {
-                    Text(buttonTitle)
-                        .font(.system(.caption, design: .monospaced).weight(.bold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(buttonBg, in: Capsule())
-                        .foregroundStyle(buttonFg)
+                    HStack(spacing: 8) {
+                        Image(systemName: buttonIcon)
+                            .font(.subheadline.weight(.semibold))
+                        Text(buttonTitle)
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Text(buttonBadge)
+                            .font(.system(.caption2, design: .monospaced).weight(.bold))
+                            .opacity(0.88)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 13)
+                    .frame(maxWidth: .infinity)
+                    .background {
+                        if wilted {
+                            LinearGradient(
+                                colors: [CRTheme.amber, Color(red: 0.85, green: 0.47, blue: 0.02)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        } else if checkedIn {
+                            CRTheme.emerald.opacity(0.14)
+                        } else {
+                            LinearGradient(
+                                colors: [CRTheme.emerald, Color(red: 0.02, green: 0.59, blue: 0.41)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        }
+                    }
+                    .foregroundStyle(wilted ? Color.black : (checkedIn ? CRTheme.emerald : Color.white))
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(checkedIn ? CRTheme.emerald.opacity(0.35) : Color.clear, lineWidth: 1)
+                    )
+                    .shadow(
+                        color: checkedIn ? .clear : (wilted ? CRTheme.amber.opacity(0.28) : CRTheme.emerald.opacity(0.28)),
+                        radius: 10,
+                        y: 4
+                    )
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(16)
 
             if store.isPlantHarvestReady {
                 Button {
@@ -240,7 +281,7 @@ struct TodayView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(CRTheme.emerald)
-                .padding([.horizontal, .bottom], 14)
+                .padding([.horizontal, .bottom], 16)
             }
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -248,65 +289,6 @@ struct TodayView: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .stroke(wilted ? CRTheme.amber.opacity(0.65) : Color.primary.opacity(0.06), lineWidth: 1)
         )
-    }
-
-    // MARK: - Bio-Telemetry 3-Pill Strip
-
-    private var bioTelemetryStrip: some View {
-        let nic = stats.nicotinePercentString
-        let next = store.nextMilestoneSummary
-
-        return HStack(spacing: 8) {
-            telemetryCell(
-                label: "NICOTINE",
-                value: nic,
-                valueColor: nic == "0.0%" ? CRTheme.emerald : CRTheme.amber
-            )
-
-            telemetryCell(
-                label: "SKIPPED",
-                value: "\(Int(stats.unitsAvoided.rounded(.down)))",
-                valueColor: .primary
-            )
-
-            Button {
-                selectedTab = .body
-            } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("NEXT · \(next.remaining)")
-                        .font(.system(.caption2, design: .monospaced).weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Text(next.name)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(CRTheme.sky)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 10)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private func telemetryCell(label: String, value: String, valueColor: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label)
-                .font(.system(.caption2, design: .monospaced).weight(.medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Text(value)
-                .font(.system(.subheadline, design: .monospaced).weight(.bold))
-                .foregroundStyle(valueColor)
-                .monospacedDigit()
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 11)
-        .padding(.vertical, 10)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // MARK: - Body Dispatch Card with Pixel Organ Sprite
