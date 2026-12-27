@@ -8,12 +8,10 @@ struct TodayView: View {
 
     @State private var showingCravingRescue = false
     @State private var showingSlipSheet = false
-    @State private var showingHarvestSheet = false
     @State private var waterBurstCount = 0
 
     private var stats: QuitStats { store.stats }
-    private var plant: PlantSpecies { store.activePlant }
-    private var stage: PlantStage { store.currentPlantStage }
+    private var chapter: GardenChapter { store.currentChapter }
     private var todayCard: DailyBodyCard { store.todayBodyCard }
     private var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
@@ -29,7 +27,7 @@ struct TodayView: View {
                         // iPhone Duo 7.6" Inner Display: Balanced 2-Column Layout
                         HStack(alignment: .top, spacing: 14) {
                             VStack(spacing: 12) {
-                                heroTrioCard(centerSize: 124)
+                                heroGardenCard(centerSize: 114)
                                 cleanStreakMatrixCard
                             }
                             .frame(maxWidth: .infinity)
@@ -43,7 +41,7 @@ struct TodayView: View {
                     } else {
                         // iPhone Duo 5.4" Outer Display & Standard iPhone: Clean Balanced Column
                         VStack(spacing: 12) {
-                            heroTrioCard(centerSize: 110)
+                            heroGardenCard(centerSize: 104)
                             bodyDispatchCard(showFunFact: true)
                             cleanStreakMatrixCard
                         }
@@ -56,7 +54,7 @@ struct TodayView: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Today")
             .toolbar {
-                // Both icon + title provided so iOS 27 iPhone Duo places them cleanly in the right-edge vertical bar!
+                // Both icon + title provided so iOS 27 iPhone Duo places them cleanly in the right-edge vertical bar.
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingCravingRescue = true
@@ -82,10 +80,6 @@ struct TodayView: View {
                 SlipCheckInSheet()
                     .environmentObject(store)
             }
-            .sheet(isPresented: $showingHarvestSheet) {
-                HarvestPlantSheet()
-                    .environmentObject(store)
-            }
         }
     }
 
@@ -108,18 +102,18 @@ struct TodayView: View {
         .background(CRTheme.amber.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    // MARK: - Hero Trio Card (Life Back · Center Pixel Tree Progress · Saved)
+    // MARK: - Hero Living Garden Card (3 Rings · Panoramic Garden · Untruncated Note · Water CTA)
 
-    private func heroTrioCard(centerSize: CGFloat) -> some View {
-        let lifePct = min(1.0, stats.lifeMinutesReclaimed / (30.0 * max(1.0, store.profile.dailyUnits) * store.profile.nicotineType.estimatedLifeMinutesPerUnit))
+    private func heroGardenCard(centerSize: CGFloat) -> some View {
         let moneyPct = min(1.0, stats.moneySaved / max(1.0, store.profile.rewardCost))
-        let progPct = store.currentPlantProgress
+        let progPct = store.currentChapterProgress
         let wilted = store.isWilted
         let checkedIn = store.isCheckedInToday
+        let sideRingDiameter: CGFloat = isRegularWidth ? 72 : 66
 
         let buttonTitle: String = wilted
-            ? "Revive Plant · Back on Track"
-            : (checkedIn ? "Day \(stats.wholeDays) Locked Clean" : "Clean Today · Water Plant")
+            ? "Revive Garden · Back on Track"
+            : (checkedIn ? "Day \(stats.wholeDays) Locked Clean" : "Clean Today · Water Garden")
         let buttonBadge: String = wilted
             ? "24H CARE"
             : (checkedIn ? "CHECKED IN ✓" : "DAY \(String(format: "%02d", stats.wholeDays))")
@@ -128,9 +122,10 @@ struct TodayView: View {
             : (checkedIn ? "checkmark.circle.fill" : "sparkles")
 
         return VStack(spacing: 0) {
+            // Top: Chapter badge + active chapter name + 3 rings
             VStack(spacing: 12) {
-                HStack {
-                    Text("\(plant.codeName) · STG 0\(stage.id)")
+                HStack(spacing: 8) {
+                    Text("\(chapter.code) · \(store.completedChapterCount)/\(GardenCatalog.chapters.count) GROWN")
                         .font(.system(.caption2, design: .monospaced).weight(.semibold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -139,9 +134,11 @@ struct TodayView: View {
 
                     Spacer()
 
-                    Text(wilted ? "WILTED · 24H CARE" : stage.name.uppercased())
+                    Text(wilted ? "NEEDS 24H CARE" : chapter.name.uppercased())
                         .font(.system(.caption2, design: .monospaced).weight(.bold))
                         .foregroundStyle(wilted ? CRTheme.amber : CRTheme.emerald)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
 
                 HStack(spacing: 8) {
@@ -149,45 +146,53 @@ struct TodayView: View {
                         selectedTab = .impact
                     } label: {
                         MetricRingView(
-                            progress: lifePct,
+                            progress: stats.expectedLifeProgress,
                             color: CRTheme.sky,
-                            valueText: QuitStats.formatCompactDuration(minutes: stats.lifeMinutesReclaimed),
-                            label: "Life Back"
+                            valueText: QuitStats.formatLifeYears(stats.expectedLifeYears),
+                            label: "Life Back",
+                            diameter: sideRingDiameter
                         )
                     }
                     .buttonStyle(.plain)
                     .frame(maxWidth: .infinity)
 
-                    // Center Progress Ring wrapping live growing Pixel Tree / Plant
-                    VStack(spacing: 6) {
-                        ZStack {
-                            Circle()
-                                .stroke(Color.primary.opacity(0.08), lineWidth: 6.5)
+                    // Center Progress Ring wrapping Active Specimen Portrait (tapping opens Garden)
+                    Button {
+                        selectedTab = .garden
+                    } label: {
+                        VStack(spacing: 6) {
+                            ZStack {
+                                Circle()
+                                    .stroke(Color.primary.opacity(0.08), lineWidth: 6.5)
 
-                            Circle()
-                                .trim(from: 0, to: max(0.04, progPct))
-                                .stroke(
-                                    wilted ? CRTheme.amber : CRTheme.emerald,
-                                    style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
+                                Circle()
+                                    .trim(from: 0, to: max(0.04, progPct))
+                                    .stroke(
+                                        wilted ? CRTheme.amber : CRTheme.emerald,
+                                        style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
+                                    )
+                                    .rotationEffect(.degrees(-90))
+                                    .animation(.easeOut(duration: 0.45), value: progPct)
+
+                                ActiveSpecimenPortraitCanvas(
+                                    chapterKey: chapter.key,
+                                    chapterProgress: progPct,
+                                    effectiveDays: store.effectiveGardenDays,
+                                    isWilted: wilted
                                 )
-                                .rotationEffect(.degrees(-90))
-                                .animation(.easeOut(duration: 0.45), value: progPct)
+                                .frame(width: centerSize - 16, height: centerSize - 16)
+                                .clipShape(Circle())
+                            }
+                            .frame(width: centerSize, height: centerSize)
 
-                            PixelPlantCanvas(
-                                speciesID: plant.id,
-                                progress: progPct,
-                                isWilted: wilted,
-                                waterBurstTrigger: waterBurstCount
-                            )
-                            .frame(width: centerSize - 16, height: centerSize - 16)
-                            .clipShape(Circle())
+                            Text(wilted ? "WILTED · 24H" : "PROGRESS · \(Int((progPct * 100).rounded()))%")
+                                .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                                .foregroundStyle(wilted ? CRTheme.amber : .secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
-                        .frame(width: centerSize, height: centerSize)
-
-                        Text(wilted ? "WILTED · 24H" : "PROGRESS · \(Int((progPct * 100).rounded()))%")
-                            .font(.system(.caption2, design: .monospaced).weight(.semibold))
-                            .foregroundStyle(wilted ? CRTheme.amber : .secondary)
                     }
+                    .buttonStyle(.plain)
                     .frame(maxWidth: .infinity)
 
                     Button {
@@ -197,7 +202,8 @@ struct TodayView: View {
                             progress: moneyPct,
                             color: CRTheme.amber,
                             valueText: QuitStats.formatCompactMoney(stats.moneySaved),
-                            label: "Saved"
+                            label: "Saved",
+                            diameter: sideRingDiameter
                         )
                     }
                     .buttonStyle(.plain)
@@ -209,15 +215,50 @@ struct TodayView: View {
 
             Divider()
 
-            // Expanded untruncated stage description + prominent aesthetic full-width CTA button
+            // Middle: Full-width tappable Panoramic Living Pixel Garden
+            Button {
+                selectedTab = .garden
+            } label: {
+                ZStack(alignment: .topTrailing) {
+                    GardenPanoramaCanvas(
+                        effectiveDays: store.effectiveGardenDays,
+                        activeChapterKey: chapter.key,
+                        isWilted: wilted,
+                        waterBurstTrigger: waterBurstCount
+                    )
+                    .frame(maxWidth: .infinity)
+                    .frame(height: isRegularWidth ? 142 : 126)
+
+                    Text("Garden ›")
+                        .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Color.black.opacity(0.45), in: Capsule())
+                        .padding(.top, 8)
+                        .padding(.trailing, 10)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Divider()
+
+            // Bottom: Full untruncated chapter note + prominent aesthetic full-width Water Garden CTA
             VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(wilted ? "\(plant.commonName) · Wilted" : "\(plant.commonName) · \(stage.name)")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(wilted ? "\(chapter.name) · Wilted" : "Now Growing: \(chapter.name)")
                         .font(.subheadline.weight(.semibold))
-                    Text(wilted ? "One slip does not erase your roots. Stay clean 24h and revive your plant." : stage.summary)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+
+                    Text(
+                        wilted
+                        ? "One slip never erases your garden. Stay clean 24h and revive your newest plant."
+                        : chapter.note
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Button {
@@ -229,7 +270,9 @@ struct TodayView: View {
                             .font(.subheadline.weight(.semibold))
                         Text(buttonTitle)
                             .font(.subheadline.weight(.semibold))
-                        Spacer()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.88)
+                        Spacer(minLength: 4)
                         Text(buttonBadge)
                             .font(.system(.caption2, design: .monospaced).weight(.bold))
                             .opacity(0.88)
@@ -269,22 +312,9 @@ struct TodayView: View {
                 .buttonStyle(.plain)
             }
             .padding(16)
-
-            if store.isPlantHarvestReady {
-                Button {
-                    showingHarvestSheet = true
-                } label: {
-                    Label("Harvest \(plant.commonName) & Plant Next", systemImage: "sparkles")
-                        .font(.caption.weight(.bold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(CRTheme.emerald)
-                .padding([.horizontal, .bottom], 16)
-            }
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .stroke(wilted ? CRTheme.amber.opacity(0.65) : Color.primary.opacity(0.06), lineWidth: 1)
@@ -309,7 +339,7 @@ struct TodayView: View {
                         .foregroundStyle(CRTheme.emerald)
                     Text(todayCard.headline)
                         .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer()
@@ -420,7 +450,15 @@ struct TodayView: View {
 
     private var compactBioClocksCard: some View {
         let elapsedHours = stats.elapsedSeconds / 3_600.0
-        let featured = Array(BodyRenewalData.renewalClocks.prefix(4))
+        let allClocks = BodyRenewalData.renewalClocks
+        let incomplete = allClocks.filter { clock in
+            let hours = clock.id == "nicotine_zero" ? stats.detoxHoursElapsed : elapsedHours
+            let done = clock.isComplete(elapsedHours: hours) && !(clock.id == "nicotine_zero" && store.isWilted)
+            return !done
+        }
+        let featured: [BodyClock] = incomplete.count >= 4
+            ? Array(incomplete.prefix(4))
+            : Array(allClocks.suffix(min(4, allClocks.count)))
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -430,7 +468,7 @@ struct TodayView: View {
                 Button {
                     selectedTab = .body
                 } label: {
-                    Text("All ›")
+                    Text("All \(allClocks.count) ›")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(CRTheme.emerald)
                 }
@@ -456,81 +494,5 @@ struct TodayView: View {
         }
         .padding(14)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-}
-
-// MARK: - Harvest Sheet
-
-private struct HarvestPlantSheet: View {
-    @EnvironmentObject private var store: QuitStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var nextPlant: PlantSpeciesID = .sunflower
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 18) {
-                Image(systemName: "trophy.fill")
-                    .font(.system(size: 48))
-                    .foregroundStyle(CRTheme.amber)
-                    .padding(.top, 12)
-
-                Text("Harvest Ready!")
-                    .font(.title2.weight(.bold))
-
-                Text("Your \(store.activePlant.commonName) hit full maturity! Save it to your Greenhouse and plant your next specimen—your clean streak stays untouched.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-
-                VStack(spacing: 10) {
-                    ForEach(PlantCatalog.all) { species in
-                        Button {
-                            nextPlant = species.id
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(species.commonName)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                    Text(species.idealGoalLabel)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: nextPlant == species.id ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(nextPlant == species.id ? CRTheme.emerald : .secondary)
-                            }
-                            .padding(12)
-                            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal)
-
-                Spacer()
-
-                Button {
-                    store.harvestCurrentPlant(nextSpeciesID: nextPlant)
-                    dismiss()
-                } label: {
-                    Text("Harvest & Plant \(PlantCatalog.species(for: nextPlant).commonName)")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(CRTheme.emerald)
-                .padding([.horizontal, .bottom])
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: {
-                        Label("Later", systemImage: "xmark")
-                    }
-                }
-            }
-        }
     }
 }

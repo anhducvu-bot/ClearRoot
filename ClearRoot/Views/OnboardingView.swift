@@ -8,9 +8,15 @@ struct OnboardingView: View {
     @State private var usageAmount: Double = 12.0
     @State private var costPerPackage: Double = 10.50
     @State private var quitDate: Date = Date()
-    @State private var selectedPlant: PlantSpeciesID = .oakTree
     @State private var rewardTitle: String = "Weekend Trip"
     @State private var rewardCost: Double = 250.0
+
+    private let previewMilestones: [(badge: String, title: String, subtitle: String)] = [
+        ("DAY 07", "Clover & Daisy", "Your first smoke-free week blooms fresh clover and white-gold daisies."),
+        ("DAY 21", "Tulip & Lavender", "Taste buds renew as coral tulips and violet lavender bloom alongside."),
+        ("DAY 90", "Mammoth Sunflower", "Dopamine resets under a tall golden sunflower crowning the bed."),
+        ("YEAR 2", "Lantern Sanctuary", "Sakura, Ancient Oak, lily pond & glowing lantern complete your garden.")
+    ]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,7 +33,7 @@ struct OnboardingView: View {
             TabView(selection: $step) {
                 stepOneHabit.tag(0)
                 stepTwoBaseline.tag(1)
-                stepThreePlant.tag(2)
+                stepThreeGarden.tag(2)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .animation(.easeInOut(duration: 0.25), value: step)
@@ -47,7 +53,7 @@ struct OnboardingView: View {
                         finishSetup()
                     }
                 } label: {
-                    Text(step < 2 ? "Continue" : "Plant Seed & Start")
+                    Text(step < 2 ? "Continue" : "Start My Garden")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
@@ -71,7 +77,7 @@ struct OnboardingView: View {
                     Text("ClearRoot")
                         .font(.largeTitle.weight(.bold))
 
-                    Text("Cold-turkey nicotine tracker with a real pixel plant growing 1:1 with your clean days and live biological recovery clocks.")
+                    Text("Cold-turkey nicotine tracker with a living 7-chapter pixel garden growing 1:1 with your clean days and live biological recovery clocks.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -127,7 +133,7 @@ struct OnboardingView: View {
                     Text("Your Baseline")
                         .font(.largeTitle.weight(.bold))
                         .padding(.top, 16)
-                    Text("Calculates money saved and estimated life time back. Stays 100% private on your iPhone.")
+                    Text("Calculates money saved and expected life back. Stays 100% private on your iPhone.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -199,68 +205,71 @@ struct OnboardingView: View {
         }
     }
 
-    private var stepThreePlant: some View {
+    private var stepThreeGarden: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Pick Your Specimen")
+                    Text("Your Living Garden")
                         .font(.largeTitle.weight(.bold))
                         .padding(.top, 16)
-                    Text("Grows slowly pixel by pixel on its real botanical cycle—day for day.")
+                    Text("Every smoke-free chapter adds a new pixel plant side by side—growing from an empty plot into a full sanctuary with zero resets.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
 
-                HStack {
-                    Spacer()
-                    PixelPlantCanvas(
-                        speciesID: selectedPlant,
-                        progress: 1.0,
+                VStack(spacing: 0) {
+                    GardenPanoramaCanvas(
+                        effectiveDays: 730,
+                        activeChapterKey: .lantern,
                         isWilted: false,
                         waterBurstTrigger: 0
                     )
-                    .frame(width: 136, height: 136)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(CRTheme.emerald, lineWidth: 5))
-                    Spacer()
+                    .frame(height: 184)
+                    .frame(maxWidth: .infinity)
+
+                    Divider()
+
+                    HStack {
+                        Text("Year 2 Sanctuary Preview")
+                            .font(.caption.weight(.semibold))
+                        Spacer()
+                        Text("7 CHAPTERS · ZERO RESETS")
+                            .font(.system(.caption2, design: .monospaced).weight(.bold))
+                            .foregroundStyle(CRTheme.emerald)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
                 }
-                .padding(.vertical, 4)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .stroke(CRTheme.emerald.opacity(0.35), lineWidth: 1)
+                )
 
                 VStack(spacing: 10) {
-                    ForEach(PlantCatalog.all) { species in
-                        let selected = selectedPlant == species.id
-                        Button {
-                            selectedPlant = species.id
-                        } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack(spacing: 6) {
-                                        Text(species.commonName)
-                                            .font(.headline)
-                                            .foregroundStyle(.primary)
-                                        Text(species.idealGoalLabel)
-                                            .font(.system(.caption2, design: .monospaced).weight(.bold))
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 3)
-                                            .background(CRTheme.emerald.opacity(0.14), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                                            .foregroundStyle(CRTheme.emerald)
-                                    }
-                                    Text(species.tagline)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(selected ? CRTheme.emerald : .secondary)
+                    ForEach(previewMilestones, id: \.badge) { item in
+                        HStack(alignment: .top, spacing: 12) {
+                            Text(item.badge)
+                                .font(.system(.caption2, design: .monospaced).weight(.bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .background(CRTheme.emerald.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .foregroundStyle(CRTheme.emerald)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                Text(item.subtitle)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            .padding(14)
-                            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .stroke(selected ? CRTheme.emerald : .clear, lineWidth: 1.5)
-                            )
                         }
-                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                 }
             }
@@ -277,7 +286,6 @@ struct OnboardingView: View {
             unitsPerPackage: nicotineType.defaultUnitsPerPackage,
             costPerPackage: costPerPackage,
             quitDate: quitDate,
-            plantID: selectedPlant,
             rewardTitle: rewardTitle,
             rewardCost: rewardCost
         )

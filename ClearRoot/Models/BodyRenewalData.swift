@@ -20,6 +20,7 @@ struct BodyClock: Identifiable, Equatable {
         case "dopamine_reset": return "Dopamine Reset"
         case "rbc_turnover": return "Fresh RBCs"
         case "heart_year": return "1-Yr Heart"
+        case "two_year_mastery": return "2-Yr Mastery"
         default: return title
         }
     }
@@ -117,6 +118,14 @@ enum BodyRenewalData {
             systemImage: "shield.checkered",
             shortDescription: "For former smokers, excess risk of coronary heart disease drops roughly in half at 1 year.",
             completedMessage: "One full year clean—a massive long-term drop in cardiovascular strain."
+        ),
+        BodyClock(
+            id: "two_year_mastery",
+            title: "Two-Year Permanent Horizon",
+            targetHours: 730 * 24,
+            systemImage: "checkmark.seal.fill",
+            shortDescription: "Long-term cessation studies show relapse risk drops near baseline past two full years smoke-free.",
+            completedMessage: "Two full years nicotine-free—your long-term quit is deeply rooted and your sanctuary is complete."
         )
     ]
 
@@ -306,7 +315,7 @@ enum BodyRenewalData {
             day: 30,
             headline: "One Full Month Clean!",
             bodyChange: "30 real days! Lung cilia are regenerating, insulin sensitivity is improving, and dopamine pathways are steadily recalibrating.",
-            funFact: "If you chose Sweet Basil, your plant reaches real harvest maturity today—30 real days of growth side by side."
+            funFact: "Crossing Day 30 puts you solidly into your Wild Berry Bush chapter—your living garden keeps growing without ever resetting."
         ),
         DailyBodyCard(
             day: 45,
@@ -318,7 +327,7 @@ enum BodyRenewalData {
             day: 60,
             headline: "60 Days: Lung Cilia Back in Action",
             bodyChange: "Two full months clean. Microscopic cilia lining your lungs are actively regrowing and sweeping away years of residue.",
-            funFact: "Real cherry tomatoes ripen right around Day 60—two full months of patient, compounding growth."
+            funFact: "Two full months smoke-free: roughly 1.2 million clean breaths taken as your Mammoth Sunflower climbs toward Day 90."
         ),
         DailyBodyCard(
             day: 75,
@@ -349,6 +358,12 @@ enum BodyRenewalData {
             headline: "One Full Year Nicotine-Free!",
             bodyChange: "365 days clean. For former smokers, the excess risk of coronary heart disease drops roughly in half compared to someone who still smokes.",
             funFact: "You've walked through every season, holiday, and stressful week of a full calendar year completely free."
+        ),
+        DailyBodyCard(
+            day: 730,
+            headline: "Two-Year Sanctuary",
+            bodyChange: "Two full years nicotine-free! Long-term cessation studies show relapse risk drops near baseline past the 2-year horizon, while cardiovascular and lung gains continue compounding.",
+            funFact: "Quitting smoking in adulthood can reclaim up to 9–10 full years of life expectancy—and your entire 7-chapter pixel sanctuary is now complete."
         )
     ]
 

@@ -2,9 +2,9 @@ import SwiftUI
 
 enum AppTab: Hashable {
     case home
+    case garden
     case body
     case impact
-    case garden
 }
 
 struct ContentView: View {
@@ -21,6 +21,12 @@ struct ContentView: View {
                         }
                         .tag(AppTab.home)
 
+                    SettingsView()
+                        .tabItem {
+                            Label("Garden", systemImage: "leaf.fill")
+                        }
+                        .tag(AppTab.garden)
+
                     BodyRenewalView()
                         .tabItem {
                             Label("Body", systemImage: "heart.fill")
@@ -32,12 +38,6 @@ struct ContentView: View {
                             Label("Impact", systemImage: "chart.bar.fill")
                         }
                         .tag(AppTab.impact)
-
-                    SettingsView()
-                        .tabItem {
-                            Label("Garden", systemImage: "leaf.fill")
-                        }
-                        .tag(AppTab.garden)
                 }
                 .tint(CRTheme.emerald)
             } else {

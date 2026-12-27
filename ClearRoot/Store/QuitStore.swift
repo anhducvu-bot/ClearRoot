@@ -2,7 +2,7 @@ import Foundation
 import Combine
 
 final class QuitStore: ObservableObject {
-    private static let storageKey = "clearroot.user.profile.v2"
+    private static let storageKey = "clearroot.user.profile.v3"
 
     @Published var profile: UserProfile {
         didSet {
@@ -49,27 +49,25 @@ final class QuitStore: ObservableObject {
         QuitStats.compute(profile: profile, now: now)
     }
 
-    var activePlant: PlantSpecies {
-        PlantCatalog.species(for: profile.activePlantID)
+    /// Effective clean days driving the 7-chapter Progressive Pixel Garden (pausing 1 day per quick slip).
+    var effectiveGardenDays: Double {
+        max(0, stats.elapsedDaysExact - Double(profile.slipHistory.count))
     }
 
-    /// Real days elapsed for the currently planted crop, pausing 1 day per quick slip.
-    var activePlantDays: Double {
-        let raw = max(0, now.timeIntervalSince(profile.plantStartDate)) / 86_400.0
-        let adjusted = raw + max(0, profile.previewDayOffset) - Double(profile.slipHistory.count)
-        return max(0, adjusted)
+    var currentChapter: GardenChapter {
+        GardenCatalog.currentChapter(forEffectiveDays: effectiveGardenDays)
     }
 
-    var currentPlantStage: PlantStage {
-        activePlant.stage(forPlantDay: activePlantDays)
+    var currentChapterProgress: Double {
+        GardenCatalog.progress(of: currentChapter, forEffectiveDays: effectiveGardenDays)
     }
 
-    var currentPlantProgress: Double {
-        activePlant.progress(forPlantDay: activePlantDays)
+    var completedChapterCount: Int {
+        GardenCatalog.completedCount(forEffectiveDays: effectiveGardenDays)
     }
 
-    var isPlantHarvestReady: Bool {
-        activePlant.isHarvestReady(forPlantDay: activePlantDays) && !isWilted
+    func progress(for chapter: GardenChapter) -> Double {
+        GardenCatalog.progress(of: chapter, forEffectiveDays: effectiveGardenDays)
     }
 
     var isWilted: Bool {
@@ -133,7 +131,6 @@ final class QuitStore: ObservableObject {
         unitsPerPackage: Double,
         costPerPackage: Double,
         quitDate: Date,
-        plantID: PlantSpeciesID,
         rewardTitle: String,
         rewardCost: Double
     ) {
@@ -144,8 +141,6 @@ final class QuitStore: ObservableObject {
         updated.unitsPerPackage = max(1, unitsPerPackage)
         updated.costPerPackage = max(0, costPerPackage)
         updated.quitDate = quitDate
-        updated.activePlantID = plantID
-        updated.plantStartDate = quitDate
         updated.rewardTitle = rewardTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Weekend Trip" : rewardTitle
         updated.rewardCost = max(1, rewardCost)
         updated.previewDayOffset = 0
@@ -156,20 +151,20 @@ final class QuitStore: ObservableObject {
         profile = updated
     }
 
-    /// Daily clean check-in ("CLEAN TODAY") or plant revival after a slip.
+    /// Daily clean check-in ("CLEAN TODAY") or garden revival after a slip.
     func checkInCleanToday() {
         let dayIdx = stats.wholeDays
         if isWilted || profile.wiltedUntil != nil {
             profile.wiltedUntil = nil
             profile.checkedInDayIndices.insert(dayIdx)
-            triggerCelebration(message: "PLANT REVIVED · BACK ON TRACK!")
+            triggerCelebration(message: "GARDEN REVIVED · BACK ON TRACK!")
         } else {
             profile.checkedInDayIndices.insert(dayIdx)
             triggerCelebration(message: "+1 CLEAN DAY · DAY \(dayIdx) LOCKED!")
         }
     }
 
-    /// Option A: Quick Slip (1 cig / few puffs) -> resets 72h blood nicotine clock + wilts plant 24h instead of killing it.
+    /// Option A: Quick Slip (1 cig / few puffs) -> resets 72h blood nicotine clock + wilts active plant 24h instead of erasing garden.
     func logQuickSlip(trigger: CravingTrigger) {
         let virtualNow = now.addingTimeInterval(max(0, profile.previewDayOffset) * 86_400)
         let entry = SlipEntry(date: virtualNow, quitDayIndex: stats.wholeDays, trigger: trigger)
@@ -179,44 +174,24 @@ final class QuitStore: ObservableObject {
         showToast("SLIP LOGGED · 24H TO REVIVE")
     }
 
-    /// Option B: Full Relapse -> archives best streak, increments attempt #, starts fresh at Day 0.
+    /// Option B: Full Relapse -> archives best streak, increments attempt #, starts a new garden clean at Day 0.
     func recordFullRelapseReset() {
         let currentElapsed = max(0, stats.elapsedSeconds)
         profile.bestStreakSeconds = max(profile.bestStreakSeconds, currentElapsed)
         profile.totalAttempts += 1
         let resetDate = Date()
         profile.quitDate = resetDate
-        profile.plantStartDate = resetDate
         profile.wiltedUntil = nil
         profile.lastNicotineIntakeDate = nil
         profile.slipHistory = []
         profile.checkedInDayIndices = []
         profile.previewDayOffset = 0
-        showToast("FRESH SEED · ATTEMPT #\(profile.totalAttempts)")
+        showToast("NEW GARDEN · ATTEMPT #\(profile.totalAttempts)")
     }
 
     func logCravingDefeated(trigger: CravingTrigger, durationSeconds: Int) {
         let entry = CravingEntry(trigger: trigger, durationSeconds: durationSeconds)
         profile.cravingsDefeated.insert(entry, at: 0)
         triggerCelebration(message: "CRAVING DEFEATED · +1 WIN!")
-    }
-
-    func switchPlant(to speciesID: PlantSpeciesID, resetPlantClock: Bool) {
-        profile.activePlantID = speciesID
-        if resetPlantClock {
-            profile.plantStartDate = Date()
-        }
-    }
-
-    func harvestCurrentPlant(nextSpeciesID: PlantSpeciesID) {
-        let record = HarvestedPlant(
-            speciesID: profile.activePlantID,
-            harvestedDate: Date(),
-            quitDayAtHarvest: stats.wholeDays
-        )
-        profile.harvestedPlants.insert(record, at: 0)
-        profile.activePlantID = nextSpeciesID
-        profile.plantStartDate = Date()
-        triggerCelebration(message: "HARVESTED · NEW SEED PLANTED!")
     }
 }

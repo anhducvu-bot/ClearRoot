@@ -34,60 +34,81 @@ struct BodyRenewalView: View {
         }
     }
 
+    private var completedClockCount: Int {
+        BodyRenewalData.renewalClocks.filter { clock in
+            let hours = clock.id == "nicotine_zero" ? store.stats.detoxHoursElapsed : elapsedHours
+            return clock.isComplete(elapsedHours: hours) && !(clock.id == "nicotine_zero" && store.isWilted)
+        }.count
+    }
+
     private var clocksSection: some View {
         let cols = isRegular
             ? [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
             : [GridItem(.flexible())]
 
-        return LazyVGrid(columns: cols, spacing: 12) {
-            ForEach(BodyRenewalData.renewalClocks) { clock in
-                let hours = clock.id == "nicotine_zero" ? store.stats.detoxHoursElapsed : elapsedHours
-                let prog = clock.progress(elapsedHours: hours)
-                let done = clock.isComplete(elapsedHours: hours) && !(clock.id == "nicotine_zero" && store.isWilted)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("RENEWAL_CLOCKS")
+                    .font(.system(.caption, design: .monospaced).weight(.bold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(completedClockCount) / \(BodyRenewalData.renewalClocks.count) COMPLETE")
+                    .font(.system(.caption2, design: .monospaced).weight(.bold))
+                    .foregroundStyle(CRTheme.emerald)
+            }
+            .padding(.horizontal, 18)
 
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 10) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(done ? CRTheme.emerald.opacity(0.16) : Color(.tertiarySystemGroupedBackground))
-                                .frame(width: 32, height: 32)
-                            Image(systemName: clock.systemImage)
-                                .font(.subheadline)
+            LazyVGrid(columns: cols, spacing: 12) {
+                ForEach(BodyRenewalData.renewalClocks) { clock in
+                    let hours = clock.id == "nicotine_zero" ? store.stats.detoxHoursElapsed : elapsedHours
+                    let prog = clock.progress(elapsedHours: hours)
+                    let done = clock.isComplete(elapsedHours: hours) && !(clock.id == "nicotine_zero" && store.isWilted)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .top, spacing: 10) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(done ? CRTheme.emerald.opacity(0.16) : Color(.tertiarySystemGroupedBackground))
+                                    .frame(width: 32, height: 32)
+                                Image(systemName: clock.systemImage)
+                                    .font(.subheadline)
+                                    .foregroundStyle(done ? CRTheme.emerald : .secondary)
+                            }
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(clock.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text("TARGET · \(clock.targetLabel.uppercased())")
+                                    .font(.system(.caption2, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer(minLength: 4)
+
+                            Text(done ? "DONE" : "\(Int((prog * 100).rounded()))%")
+                                .font(.system(.caption, design: .monospaced).weight(.bold))
                                 .foregroundStyle(done ? CRTheme.emerald : .secondary)
                         }
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(clock.title)
-                                .font(.subheadline.weight(.semibold))
-                            Text("TARGET · \(clock.targetLabel.uppercased())")
-                                .font(.system(.caption2, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                        }
+                        PixelSegmentedMeter(
+                            progress: done ? 1.0 : prog,
+                            color: done ? CRTheme.emerald : CRTheme.sky,
+                            segments: 16
+                        )
 
-                        Spacer()
-
-                        Text(done ? "DONE" : "\(Int((prog * 100).rounded()))%")
-                            .font(.system(.caption, design: .monospaced).weight(.bold))
-                            .foregroundStyle(done ? CRTheme.emerald : .secondary)
+                        Text(done ? clock.completedMessage : clock.shortDescription)
+                            .font(.caption)
+                            .foregroundStyle(done ? .primary : .secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-
-                    PixelSegmentedMeter(
-                        progress: done ? 1.0 : prog,
-                        color: done ? CRTheme.emerald : CRTheme.sky,
-                        segments: 16
-                    )
-
-                    Text(done ? clock.completedMessage : clock.shortDescription)
-                        .font(.caption)
-                        .foregroundStyle(done ? .primary : .secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
+            .padding(.horizontal, 16)
         }
-        .padding(.horizontal, 16)
     }
 
     private var dailyArchiveSection: some View {
@@ -128,6 +149,7 @@ struct BodyRenewalView: View {
                     Text(card.headline)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(unlocked ? .primary : .secondary)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     if unlocked {
                         Text(card.bodyChange)
@@ -154,7 +176,7 @@ struct BodyRenewalView: View {
                     }
                 }
                 .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
         }

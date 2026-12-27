@@ -77,7 +77,7 @@ struct SlipCheckInSheet: View {
                             Text(
                                 alreadyWilted
                                 ? "Already wilted from a recent slip — back-to-back nicotine re-sensitizes brain receptors, so a clean Fresh Start gives you a true biological baseline."
-                                : "Science: Treating one slip as total failure triggers the \"What-the-Hell Effect\" into full relapse. Your 72h nicotine detox resets honestly, while your plant wilts 24h instead of dying."
+                                : "Science: Treating one slip as total failure triggers the \"What-the-Hell Effect\" into full relapse. Your 72h nicotine detox resets honestly, while your newest plant wilts 24h instead of erasing your garden."
                             )
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -115,7 +115,7 @@ struct SlipCheckInSheet: View {
                                     .foregroundStyle(CRTheme.rose)
                             }
 
-                            Text("Science: Extinction learning takes practice—most lifelong quitters succeed across multiple attempts. Your best streak stays saved while a fresh seed starts clean today.")
+                            Text("Science: Extinction learning takes practice—most lifelong quitters succeed across multiple attempts. Your best streak stays saved while a new garden starts clean today.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.leading)

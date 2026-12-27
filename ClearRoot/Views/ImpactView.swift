@@ -15,11 +15,6 @@ struct ImpactView: View {
         return min(1.0, stats.moneySaved / store.profile.rewardCost)
     }
 
-    private var lifeCycleProgress: Double {
-        let monthlyTarget = 30.0 * max(1.0, store.profile.dailyUnits) * store.profile.nicotineType.estimatedLifeMinutesPerUnit
-        return min(1.0, stats.lifeMinutesReclaimed / max(1.0, monthlyTarget))
-    }
-
     private var triggerBreakdown: [(trigger: CravingTrigger, count: Int)] {
         var counts: [CravingTrigger: Int] = [:]
         for entry in store.profile.cravingsDefeated {
@@ -56,7 +51,7 @@ struct ImpactView: View {
                 RewardGoalEditorSheet()
                     .environmentObject(store)
             }
-            .alert("How Life Time Reclaimed Is Estimated", isPresented: $showingScienceInfo) {
+            .alert("How Life Back Is Estimated", isPresented: $showingScienceInfo) {
                 Button("Got It", role: .cancel) {}
             } message: {
                 Text(store.profile.nicotineType.lifetimeProjectionNote)
@@ -64,41 +59,41 @@ struct ImpactView: View {
         }
     }
 
-    // MARK: - Life Time Reclaimed
+    // MARK: - Expected Life Back (0y -> 10y)
 
     private var lifeReclaimedCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("LIFE_RECLAIMED")
+            HStack(spacing: 8) {
+                Text("LIFE_BACK")
                     .font(.system(.caption, design: .monospaced).weight(.bold))
                     .foregroundStyle(CRTheme.sky)
                 Spacer()
+                Text("UP TO 10 YRS")
+                    .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                    .foregroundStyle(.secondary)
                 Button {
                     showingScienceInfo = true
                 } label: {
                     Image(systemName: "info.circle")
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+                .accessibilityLabel("How Life Back is estimated")
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(QuitStats.formatCompactDuration(minutes: stats.lifeMinutesReclaimed))
-                    .font(.system(size: 34, weight: .bold, design: .monospaced))
-                    .monospacedDigit()
-                Text("estimated")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text(QuitStats.formatLifeYears(stats.expectedLifeYears))
+                .font(.system(size: 34, weight: .bold, design: .monospaced))
+                .monospacedDigit()
 
-            PixelSegmentedMeter(progress: lifeCycleProgress, color: CRTheme.sky, segments: 16)
+            PixelSegmentedMeter(progress: stats.expectedLifeProgress, color: CRTheme.sky, segments: 16)
 
-            Text("Staying clean 10 years projects +\(String(format: "%.1f", stats.tenYearLifeYearsProjected)) years of life expectancy reclaimed.")
+            Text("Every nicotine-free day brings you closer to reclaiming up to 10 years of healthy life expectancy.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
-                Text("\(store.profile.nicotineType.unitPlural.uppercased())_SKIPPED")
+                Text("\(store.profile.nicotineType.unitPlural.uppercased())_AVOIDED")
                     .font(.system(.caption2, design: .monospaced))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -110,7 +105,7 @@ struct ImpactView: View {
             .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
@@ -164,7 +159,7 @@ struct ImpactView: View {
             .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
@@ -183,7 +178,7 @@ struct ImpactView: View {
             }
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
@@ -240,7 +235,7 @@ struct ImpactView: View {
             }
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }

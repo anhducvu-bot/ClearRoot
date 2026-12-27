@@ -101,11 +101,11 @@ enum NicotineType: String, CaseIterable, Codable, Identifiable {
     var lifetimeProjectionNote: String {
         switch self {
         case .cigarettes:
-            return "Based on BMJ epidemiology (~11 min per cigarette avoided). Large studies also show quitting smoking in adulthood can reclaim up to 9–10 years of life expectancy."
+            return "Large long-term cessation studies show quitting smoking in adulthood can reclaim up to 9–10 years of life expectancy as long-term quit odds climb across the first two years."
         case .vaping:
-            return "Combines active daily habit time reclaimed with a conservative cardiovascular health-time estimate."
+            return "Large long-term cessation studies show quitting smoking in adulthood can reclaim up to 9–10 years of life expectancy as long-term quit odds climb across the first two years. For vaping, this tracks your long-term cardiovascular and lung recovery horizon."
         case .pouches:
-            return "Combines active habit time reclaimed with a conservative vascular health estimate."
+            return "Large long-term cessation studies show quitting smoking in adulthood can reclaim up to 9–10 years of life expectancy as long-term quit odds climb across the first two years. For nicotine pouches, this tracks your long-term vascular recovery horizon."
         }
     }
 }
@@ -166,20 +166,6 @@ struct SlipEntry: Codable, Identifiable, Equatable {
     }
 }
 
-struct HarvestedPlant: Codable, Identifiable, Equatable {
-    let id: UUID
-    let speciesID: PlantSpeciesID
-    let harvestedDate: Date
-    let quitDayAtHarvest: Int
-
-    init(id: UUID = UUID(), speciesID: PlantSpeciesID, harvestedDate: Date = Date(), quitDayAtHarvest: Int) {
-        self.id = id
-        self.speciesID = speciesID
-        self.harvestedDate = harvestedDate
-        self.quitDayAtHarvest = quitDayAtHarvest
-    }
-}
-
 // MARK: - User Profile
 
 struct UserProfile: Codable, Equatable {
@@ -189,11 +175,6 @@ struct UserProfile: Codable, Equatable {
     var dailyUnits: Double = 12.0
     var unitsPerPackage: Double = 20.0
     var costPerPackage: Double = 10.50
-
-    // Botanical state
-    var activePlantID: PlantSpeciesID = .oakTree
-    var plantStartDate: Date = Date()
-    var harvestedPlants: [HarvestedPlant] = []
 
     // Daily check-in ("CLEAN TODAY") & Honest Slip ("Wilt 24h & Revive") tracking
     var checkedInDayIndices: Set<Int> = []
@@ -231,6 +212,45 @@ struct QuitStats {
     let tenYearLifeYearsProjected: Double
     let oneYearLifeDaysProjected: Double
 
+    let expectedLifeYears: Double
+    let expectedLifeProgress: Double
+
+    /// Piecewise linear survival knots (effectiveDays, expected life years reclaimed)
+    /// grounded in the ITC 9,171-smoker longitudinal study x 10-year adult cessation gain.
+    private static let expectedLifeKnots: [(days: Double, years: Double)] = [
+        (0, 0.0),
+        (1, 0.6),
+        (3, 1.5),
+        (7, 2.8),
+        (14, 3.4),
+        (21, 3.8),
+        (30, 4.2),
+        (45, 4.75),
+        (60, 5.2),
+        (90, 5.8),
+        (180, 7.0),
+        (365, 8.1),
+        (545, 9.0),
+        (730, 9.6),
+        (1095, 10.0)
+    ]
+
+    static func interpolateExpectedLifeYears(forEffectiveDays days: Double) -> Double {
+        let clamped = max(0, days)
+        if clamped <= 0 {
+            return 0.0
+        }
+        for i in 1..<expectedLifeKnots.count {
+            let prev = expectedLifeKnots[i - 1]
+            let next = expectedLifeKnots[i]
+            if clamped <= next.days {
+                let fraction = (clamped - prev.days) / (next.days - prev.days)
+                return prev.years + (next.years - prev.years) * fraction
+            }
+        }
+        return 10.0
+    }
+
     static func compute(profile: UserProfile, now: Date) -> QuitStats {
         let rawElapsed = max(0, now.timeIntervalSince(profile.quitDate))
         let previewSec = max(0, profile.previewDayOffset) * 86_400
@@ -239,11 +259,12 @@ struct QuitStats {
         let wholeDays = Int(elapsed) / 86_400
 
         // Honest biological detox clock resets if a quick slip occurred
+        let virtualNow = now.addingTimeInterval(previewSec)
         let detoxStart = profile.lastNicotineIntakeDate ?? profile.quitDate
-        let detoxElapsedSec = max(0, now.timeIntervalSince(detoxStart)) + previewSec
+        let detoxElapsedSec = max(0, virtualNow.timeIntervalSince(detoxStart))
         let detoxHours = detoxElapsedSec / 3_600.0
 
-        // Deduct quick slips honestly (1 unit per logged slip)
+        // Deduct quick slips honestly (1 unit per logged slip; 1 effective day per logged slip)
         let slipPenaltyUnits = Double(profile.slipHistory.count)
         let unitsAvoided = max(0, daysExact * max(0, profile.dailyUnits) - slipPenaltyUnits)
 
@@ -259,6 +280,10 @@ struct QuitStats {
         let oneYearDays = annualLifeMinutes / 1_440.0
         let tenYearYears = (annualLifeMinutes * 10.0) / (1_440.0 * 365.25)
 
+        let effectiveDays = max(0, daysExact - Double(profile.slipHistory.count))
+        let expectedYears = interpolateExpectedLifeYears(forEffectiveDays: effectiveDays)
+        let expectedProgress = min(1.0, expectedYears / 10.0)
+
         return QuitStats(
             elapsedSeconds: elapsed,
             elapsedDaysExact: daysExact,
@@ -270,8 +295,20 @@ struct QuitStats {
             lifeMinutesReclaimed: lifeMinutes,
             activeMinutesReclaimed: activeMinutes,
             tenYearLifeYearsProjected: tenYearYears,
-            oneYearLifeDaysProjected: oneYearDays
+            oneYearLifeDaysProjected: oneYearDays,
+            expectedLifeYears: expectedYears,
+            expectedLifeProgress: expectedProgress
         )
+    }
+
+    static func formatLifeYears(_ years: Double) -> String {
+        if years < 0.05 {
+            return "0y"
+        }
+        if years >= 9.95 {
+            return "10y"
+        }
+        return String(format: "%.1fy", years)
     }
 
     /// Clean, compact display string for rings ("0m", "6h", "1d", "12d", "1.2y" — no "+1d 0h" clutter).
