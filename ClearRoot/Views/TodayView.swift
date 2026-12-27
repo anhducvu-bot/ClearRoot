@@ -2,36 +2,86 @@ import SwiftUI
 
 struct TodayView: View {
     @EnvironmentObject private var store: QuitStore
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    @Binding var selectedTab: AppTab
+
     @State private var showingCravingRescue = false
+    @State private var showingSlipSheet = false
     @State private var showingHarvestSheet = false
+    @State private var waterBurstCount = 0
 
     private var stats: QuitStats { store.stats }
     private var plant: PlantSpecies { store.activePlant }
     private var stage: PlantStage { store.currentPlantStage }
     private var todayCard: DailyBodyCard { store.todayBodyCard }
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 14) {
                     if store.profile.previewDayOffset > 0 {
                         previewBanner
                     }
 
-                    plantHeroCard
-                    liveStreakCard
-                    cravingRescueButton
-                    dailyBodyCard
-                    quickStatsGrid
+                    if isRegularWidth {
+                        // iPhone Duo 7.6" Inner Display: Balanced 2-Column Apple + Nerdy Pixel Layout
+                        HStack(alignment: .top, spacing: 14) {
+                            VStack(spacing: 12) {
+                                heroTrioCard(centerSize: 124)
+                                bioTelemetryStrip
+                                cleanStreakMatrixCard
+                            }
+                            .frame(maxWidth: .infinity)
+
+                            VStack(spacing: 12) {
+                                bodyDispatchCard(showFunFact: true)
+                                compactBioClocksCard
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        // iPhone Duo 5.4" Outer Display & Standard iPhone: Balanced Compact Column
+                        VStack(spacing: 12) {
+                            heroTrioCard(centerSize: 110)
+                            bioTelemetryStrip
+                            bodyDispatchCard(showFunFact: true)
+                            cleanStreakMatrixCard
+                        }
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 28)
+                .padding(.bottom, 24)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("ClearRoot")
+            .navigationTitle("Today")
+            .toolbar {
+                // Both icon + title provided so iOS 27 iPhone Duo places them cleanly in the right-edge vertical bar!
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingCravingRescue = true
+                    } label: {
+                        Label("Craving Rescue", systemImage: "wind")
+                    }
+                    .tint(CRTheme.emerald)
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingSlipSheet = true
+                    } label: {
+                        Label("Log Slip", systemImage: "exclamationmark.bubble")
+                    }
+                }
+            }
             .sheet(isPresented: $showingCravingRescue) {
                 CravingRescueView()
+                    .environmentObject(store)
+            }
+            .sheet(isPresented: $showingSlipSheet) {
+                SlipCheckInSheet()
                     .environmentObject(store)
             }
             .sheet(isPresented: $showingHarvestSheet) {
@@ -41,306 +91,389 @@ struct TodayView: View {
         }
     }
 
-    // MARK: - Preview Indicator
+    // MARK: - Preview Banner
 
     private var previewBanner: some View {
         HStack(spacing: 8) {
             Image(systemName: "eye.fill")
-                .foregroundStyle(.orange)
-            Text("Preview Mode: +\(Int(store.profile.previewDayOffset)) days ahead")
-                .font(.footnote.weight(.semibold))
+                .foregroundStyle(CRTheme.amber)
+            Text("PREVIEW: +\(Int(store.profile.previewDayOffset))D")
+                .font(.system(.caption, design: .monospaced).weight(.semibold))
             Spacer()
             Button("Reset") {
                 store.profile.previewDayOffset = 0
             }
-            .font(.footnote.weight(.semibold))
+            .font(.caption.weight(.semibold))
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.vertical, 9)
+        .background(CRTheme.amber.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    // MARK: - Hero Plant Card
+    // MARK: - Hero Trio Card (Life Back · Center Pixel Tree Progress · Saved)
 
-    private var plantHeroCard: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                PlantCanvasView(
-                    speciesID: plant.id,
-                    plantDays: store.activePlantDays,
-                    airClarity: store.airClarity
-                )
-                .frame(height: 250)
+    private func heroTrioCard(centerSize: CGFloat) -> some View {
+        let lifePct = min(1.0, stats.lifeMinutesReclaimed / (30.0 * max(1.0, store.profile.dailyUnits) * store.profile.nicotineType.estimatedLifeMinutesPerUnit))
+        let moneyPct = min(1.0, stats.moneySaved / max(1.0, store.profile.rewardCost))
+        let progPct = store.currentPlantProgress
+        let wilted = store.isWilted
+        let checkedIn = store.isCheckedInToday
 
+        let buttonTitle: String = wilted ? "REVIVE PLANT" : (checkedIn ? "CHECKED IN ✓" : "CLEAN TODAY")
+        let buttonBg: Color = wilted ? CRTheme.amber : (checkedIn ? Color(.tertiarySystemGroupedBackground) : CRTheme.emerald)
+        let buttonFg: Color = wilted ? Color.black : (checkedIn ? CRTheme.emerald : Color.white)
+
+        return VStack(spacing: 0) {
+            VStack(spacing: 12) {
                 HStack {
-                    Label("Day \(Int(store.activePlantDays)) of \(Int(plant.cycleDays))", systemImage: "leaf.fill")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(.ultraThinMaterial, in: Capsule())
+                    Text("\(plant.codeName) · STG 0\(stage.id)")
+                        .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .foregroundStyle(.secondary)
 
                     Spacer()
 
-                    Text(stage.name)
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(.ultraThinMaterial, in: Capsule())
-                }
-                .padding(12)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(plant.commonName)
-                            .font(.title3.weight(.bold))
-                        Text(plant.scientificName)
-                            .font(.caption.italic())
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Text("\(Int((store.currentPlantProgress * 100).rounded()))%")
-                        .font(.subheadline.weight(.bold).monospacedDigit())
-                        .foregroundStyle(Color("AccentColor"))
+                    Text(wilted ? "WILTED · 24H CARE" : stage.name.uppercased())
+                        .font(.system(.caption2, design: .monospaced).weight(.bold))
+                        .foregroundStyle(wilted ? CRTheme.amber : CRTheme.emerald)
                 }
 
-                ProgressView(value: store.currentPlantProgress)
-                    .tint(Color("AccentColor"))
-
-                Text(stage.summary)
-                    .font(.subheadline)
-                    .foregroundStyle(.primary)
-
-                Text(stage.botanicalNote)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                if store.isPlantHarvestReady {
+                HStack(spacing: 8) {
                     Button {
-                        showingHarvestSheet = true
+                        selectedTab = .impact
                     } label: {
-                        Label("Harvest \(plant.commonName) & Plant Next", systemImage: "sparkles")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
+                        MetricRingView(
+                            progress: lifePct,
+                            color: CRTheme.sky,
+                            valueText: QuitStats.formatCompactDuration(minutes: stats.lifeMinutesReclaimed),
+                            label: "Life Back"
+                        )
                     }
-                    .buttonStyle(.borderedProminent)
-                    .padding(.top, 4)
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+
+                    // Center Progress Ring wrapping live growing Pixel Tree / Plant
+                    VStack(spacing: 6) {
+                        ZStack {
+                            Circle()
+                                .stroke(Color.primary.opacity(0.08), lineWidth: 6.5)
+
+                            Circle()
+                                .trim(from: 0, to: max(0.04, progPct))
+                                .stroke(
+                                    wilted ? CRTheme.amber : CRTheme.emerald,
+                                    style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
+                                )
+                                .rotationEffect(.degrees(-90))
+                                .animation(.easeOut(duration: 0.45), value: progPct)
+
+                            PixelPlantCanvas(
+                                speciesID: plant.id,
+                                progress: progPct,
+                                isWilted: wilted,
+                                waterBurstTrigger: waterBurstCount
+                            )
+                            .frame(width: centerSize - 16, height: centerSize - 16)
+                            .clipShape(Circle())
+                        }
+                        .frame(width: centerSize, height: centerSize)
+
+                        Text(wilted ? "WILTED · 24H" : "PROGRESS · \(Int((progPct * 100).rounded()))%")
+                            .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                            .foregroundStyle(wilted ? CRTheme.amber : .secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    Button {
+                        selectedTab = .impact
+                    } label: {
+                        MetricRingView(
+                            progress: moneyPct,
+                            color: CRTheme.amber,
+                            valueText: QuitStats.formatCompactMoney(stats.moneySaved),
+                            label: "Saved"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
                 }
             }
             .padding(16)
-        }
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: .black.opacity(0.05), radius: 8, y: 3)
-    }
+            .background(DotGridBackground())
 
-    // MARK: - Live Quit Counter
+            Divider()
 
-    private var liveStreakCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("NICOTINE-FREE TIME")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text("Cold Turkey")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Color("AccentColor"))
-            }
-
-            HStack(spacing: 10) {
-                timeUnitBox(value: stats.wholeDays, label: "DAYS")
-                timeUnitBox(value: stats.hoursRemainder, label: "HRS")
-                timeUnitBox(value: stats.minutesRemainder, label: "MIN")
-                timeUnitBox(value: stats.secondsRemainder, label: "SEC")
-            }
-        }
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private func timeUnitBox(value: Int, label: String) -> some View {
-        VStack(spacing: 3) {
-            Text(String(format: "%02d", value))
-                .font(.title2.weight(.bold).monospacedDigit())
-            Text(label)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-
-    // MARK: - Craving Rescue CTA
-
-    private var cravingRescueButton: some View {
-        Button {
-            showingCravingRescue = true
-        } label: {
             HStack(spacing: 12) {
-                Image(systemName: "wind")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .background(Color.white.opacity(0.20), in: Circle())
+                Text(wilted ? "One slip does not erase your roots. Revive when back on track." : stage.summary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Having a Craving?")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                    Text("Ride out the 3-minute wave with guided breathing")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.88))
+                Spacer(minLength: 4)
+
+                Button {
+                    waterBurstCount += 1
+                    store.checkInCleanToday()
+                } label: {
+                    Text(buttonTitle)
+                        .font(.system(.caption, design: .monospaced).weight(.bold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(buttonBg, in: Capsule())
+                        .foregroundStyle(buttonFg)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+
+            if store.isPlantHarvestReady {
+                Button {
+                    showingHarvestSheet = true
+                } label: {
+                    Label("Harvest \(plant.commonName) & Plant Next", systemImage: "sparkles")
+                        .font(.caption.weight(.bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(CRTheme.emerald)
+                .padding([.horizontal, .bottom], 14)
+            }
+        }
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(wilted ? CRTheme.amber.opacity(0.65) : Color.primary.opacity(0.06), lineWidth: 1)
+        )
+    }
+
+    // MARK: - Bio-Telemetry 3-Pill Strip
+
+    private var bioTelemetryStrip: some View {
+        let nic = stats.nicotinePercentString
+        let next = store.nextMilestoneSummary
+
+        return HStack(spacing: 8) {
+            telemetryCell(
+                label: "NICOTINE",
+                value: nic,
+                valueColor: nic == "0.0%" ? CRTheme.emerald : CRTheme.amber
+            )
+
+            telemetryCell(
+                label: "SKIPPED",
+                value: "\(Int(stats.unitsAvoided.rounded(.down)))",
+                valueColor: .primary
+            )
+
+            Button {
+                selectedTab = .body
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("NEXT · \(next.remaining)")
+                        .font(.system(.caption2, design: .monospaced).weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Text(next.name)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(CRTheme.sky)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 10)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func telemetryCell(label: String, value: String, valueColor: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.system(.caption2, design: .monospaced).weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(.subheadline, design: .monospaced).weight(.bold))
+                .foregroundStyle(valueColor)
+                .monospacedDigit()
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 10)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: - Body Dispatch Card with Pixel Organ Sprite
+
+    private func bodyDispatchCard(showFunFact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(Color(.tertiarySystemGroupedBackground))
+                        .frame(width: 30, height: 30)
+                    PixelSpriteIcon(kind: PixelSpriteKind.forDay(stats.wholeDays), color: CRTheme.emerald, size: 16)
+                }
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("BODY_LOG · DAY \(String(format: "%02d", stats.wholeDays))")
+                        .font(.system(.caption2, design: .monospaced).weight(.bold))
+                        .foregroundStyle(CRTheme.emerald)
+                    Text(todayCard.headline)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
                 }
 
                 Spacer()
 
-                Image(systemName: "chevron.right")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.85))
+                Button {
+                    selectedTab = .body
+                } label: {
+                    Text("More ›")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
             }
-            .padding(14)
-            .background(
-                LinearGradient(
-                    colors: [
-                        Color(red: 0.16, green: 0.50, blue: 0.34),
-                        Color(red: 0.12, green: 0.39, blue: 0.32)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Daily "What's Changing in You" + Fun Fact Card
-
-    private var dailyBodyCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label("What's Changing Today", systemImage: "heart.text.square.fill")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Color("AccentColor"))
-                Spacer()
-                Text("Day \(todayCard.day)")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(Color("AccentColor").opacity(0.14), in: Capsule())
-                    .foregroundStyle(Color("AccentColor"))
-            }
-
-            Text(todayCard.headline)
-                .font(.headline)
 
             Text(todayCard.bodyChange)
-                .font(.subheadline)
+                .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "sparkles")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.orange)
-                    .padding(.top, 2)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Daily Fun Fact")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.orange)
+            if showFunFact {
+                HStack(alignment: .top, spacing: 4) {
+                    Text("FACT //")
+                        .font(.system(.caption2, design: .monospaced).weight(.bold))
+                        .foregroundStyle(CRTheme.amber)
                     Text(todayCard.funFact)
-                        .font(.footnote)
+                        .font(.caption)
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .padding(16)
+        .padding(14)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    // MARK: - Quick 2x2 Impact Grid
+    // MARK: - 7-Day GitHub-Style Pixel Clean Streak Matrix
 
-    private var quickStatsGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            statTile(
-                title: "Money Saved",
-                value: formatCurrency(stats.moneySaved),
-                subtitle: "\(formatCurrency(stats.dailySpend))/day back",
-                icon: "dollarsign.circle.fill",
-                tint: .green
-            )
+    private var cleanStreakMatrixCard: some View {
+        let startDay = max(0, stats.wholeDays - 6)
+        let slips = store.slipDayIndices
 
-            statTile(
-                title: "Life Reclaimed",
-                value: "+\(QuitStats.formatReclaimedDuration(minutes: stats.lifeMinutesReclaimed))",
-                subtitle: "est. health time",
-                icon: "clock.arrow.circlepath",
-                tint: .teal
-            )
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("CLEAN_STREAK")
+                    .font(.system(.caption, design: .monospaced).weight(.bold))
+                Spacer()
+                Text(store.isWilted ? "SLIP LOGGED" : "ATTEMPT #\(store.profile.totalAttempts)")
+                    .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                    .foregroundStyle(store.isWilted ? CRTheme.amber : CRTheme.emerald)
+            }
 
-            statTile(
-                title: "\(store.profile.nicotineType.unitPlural.capitalized) Skipped",
-                value: formatUnits(stats.unitsAvoided),
-                subtitle: store.profile.nicotineType.displayName,
-                icon: store.profile.nicotineType.systemImage,
-                tint: .indigo
-            )
+            HStack(spacing: 6) {
+                ForEach(0..<7, id: \.self) { offset in
+                    let dayNum = startDay + offset
+                    let isToday = dayNum == stats.wholeDays
+                    let slipped = slips.contains(dayNum)
+                    let checkedIn = store.profile.checkedInDayIndices.contains(dayNum)
+                    let passiveClean = !slipped && dayNum < stats.wholeDays
 
-            statTile(
-                title: "Cravings Beaten",
-                value: "\(store.profile.cravingsDefeated.count)",
-                subtitle: "waves survived",
-                icon: "shield.checkered",
-                tint: .orange
-            )
-        }
-    }
+                    VStack(spacing: 4) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(
+                                    slipped ? CRTheme.amber :
+                                    (checkedIn ? CRTheme.emerald :
+                                    (passiveClean ? CRTheme.emerald.opacity(0.32) : Color(.tertiarySystemGroupedBackground)))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .stroke(isToday && !slipped ? CRTheme.emerald : Color.clear, lineWidth: 1.5)
+                                )
+                                .aspectRatio(1, contentMode: .fit)
 
-    private func statTile(title: String, value: String, subtitle: String, icon: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(tint)
+                            if slipped {
+                                Text("!")
+                                    .font(.system(.caption, design: .monospaced).weight(.bold))
+                                    .foregroundStyle(.black)
+                            } else if checkedIn {
+                                Text("✓")
+                                    .font(.system(.caption, design: .monospaced).weight(.bold))
+                                    .foregroundStyle(.white)
+                            } else if passiveClean {
+                                Circle()
+                                    .fill(CRTheme.emerald)
+                                    .frame(width: 5, height: 5)
+                            } else if isToday {
+                                Circle()
+                                    .fill(CRTheme.emerald.opacity(0.6))
+                                    .frame(width: 4, height: 4)
+                            }
+                        }
 
-            Text(value)
-                .font(.title3.weight(.bold).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                Text(subtitle)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                        Text("D\(dayNum)")
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(isToday ? .primary : .secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private func formatCurrency(_ value: Double) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.maximumFractionDigits = value >= 100 ? 0 : 2
-        return formatter.string(from: NSNumber(value: value)) ?? String(format: "$%.2f", value)
-    }
+    // MARK: - Inner Display Right-Column Compact Bio-Clocks
 
-    private func formatUnits(_ value: Double) -> String {
-        if value < 10 && store.profile.nicotineType == .vaping {
-            return String(format: "%.1f", value)
+    private var compactBioClocksCard: some View {
+        let elapsedHours = stats.elapsedSeconds / 3_600.0
+        let featured = Array(BodyRenewalData.renewalClocks.prefix(4))
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("BIO_CLOCKS")
+                    .font(.system(.caption, design: .monospaced).weight(.bold))
+                Spacer()
+                Button {
+                    selectedTab = .body
+                } label: {
+                    Text("All ›")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(CRTheme.emerald)
+                }
+            }
+
+            ForEach(featured) { clock in
+                let hours = clock.id == "nicotine_zero" ? stats.detoxHoursElapsed : elapsedHours
+                let prog = clock.progress(elapsedHours: hours)
+                let done = clock.isComplete(elapsedHours: hours) && !(clock.id == "nicotine_zero" && store.isWilted)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text(clock.shortTitle)
+                            .font(.caption.weight(.medium))
+                        Spacer()
+                        Text(done ? "DONE" : "\(Int((prog * 100).rounded()))%")
+                            .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                            .foregroundStyle(done ? CRTheme.emerald : .secondary)
+                    }
+                    PixelSegmentedMeter(progress: done ? 1.0 : prog, color: done ? CRTheme.emerald : CRTheme.sky, segments: 14)
+                }
+            }
         }
-        return "\(Int(value.rounded(.down)))"
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -349,29 +482,26 @@ struct TodayView: View {
 private struct HarvestPlantSheet: View {
     @EnvironmentObject private var store: QuitStore
     @Environment(\.dismiss) private var dismiss
-    @State private var nextPlant: PlantSpeciesID = .cherryTomato
+    @State private var nextPlant: PlantSpeciesID = .sunflower
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
+            VStack(spacing: 18) {
                 Image(systemName: "trophy.fill")
-                    .font(.system(size: 52))
-                    .foregroundStyle(.yellow)
+                    .font(.system(size: 48))
+                    .foregroundStyle(CRTheme.amber)
                     .padding(.top, 12)
 
                 Text("Harvest Ready!")
-                    .font(.title.weight(.bold))
+                    .font(.title2.weight(.bold))
 
-                Text("Your \(store.activePlant.commonName) reached full maturity after \(Int(store.activePlant.cycleDays)) real days! Save it to your Greenhouse and plant your next crop—your nicotine-free streak stays untouched.")
+                Text("Your \(store.activePlant.commonName) hit full maturity! Save it to your Greenhouse and plant your next specimen—your clean streak stays untouched.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Choose your next plant")
-                        .font(.headline)
-
+                VStack(spacing: 10) {
                     ForEach(PlantCatalog.all) { species in
                         Button {
                             nextPlant = species.id
@@ -381,13 +511,13 @@ private struct HarvestPlantSheet: View {
                                     Text(species.commonName)
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(.primary)
-                                    Text("\(species.idealGoalLabel) — \(species.tagline)")
+                                    Text(species.idealGoalLabel)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Image(systemName: nextPlant == species.id ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(nextPlant == species.id ? Color("AccentColor") : .secondary)
+                                    .foregroundStyle(nextPlant == species.id ? CRTheme.emerald : .secondary)
                             }
                             .padding(12)
                             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -409,19 +539,14 @@ private struct HarvestPlantSheet: View {
                         .padding(.vertical, 12)
                 }
                 .buttonStyle(.borderedProminent)
-                .padding(.horizontal)
-                .padding(.bottom, 12)
-            }
-            .onAppear {
-                switch store.profile.activePlantID {
-                case .basil: nextPlant = .cherryTomato
-                case .cherryTomato: nextPlant = .sunflower
-                case .sunflower: nextPlant = .sunflower
-                }
+                .tint(CRTheme.emerald)
+                .padding([.horizontal, .bottom])
             }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Later") { dismiss() }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: {
+                        Label("Later", systemImage: "xmark")
+                    }
                 }
             }
         }

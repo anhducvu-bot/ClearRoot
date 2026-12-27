@@ -2,20 +2,31 @@ import SwiftUI
 
 struct ImpactView: View {
     @EnvironmentObject private var store: QuitStore
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
     @State private var showingRewardEditor = false
     @State private var showingScienceInfo = false
 
     private var stats: QuitStats { store.stats }
+    private var isRegular: Bool { horizontalSizeClass == .regular }
 
     private var rewardProgress: Double {
         guard store.profile.rewardCost > 0 else { return 0 }
         return min(1.0, stats.moneySaved / store.profile.rewardCost)
     }
 
+    private var lifeCycleProgress: Double {
+        let monthlyTarget = 30.0 * max(1.0, store.profile.dailyUnits) * store.profile.nicotineType.estimatedLifeMinutesPerUnit
+        return min(1.0, stats.lifeMinutesReclaimed / max(1.0, monthlyTarget))
+    }
+
     private var triggerBreakdown: [(trigger: CravingTrigger, count: Int)] {
         var counts: [CravingTrigger: Int] = [:]
         for entry in store.profile.cravingsDefeated {
             counts[entry.trigger, default: 0] += 1
+        }
+        for slip in store.profile.slipHistory {
+            counts[slip.trigger, default: 0] += 1
         }
         return counts
             .map { (trigger: $0.key, count: $0.value) }
@@ -25,7 +36,11 @@ struct ImpactView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                let cols = isRegular
+                    ? [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
+                    : [GridItem(.flexible())]
+
+                LazyVGrid(columns: cols, spacing: 14) {
                     lifeReclaimedCard
                     moneyAndRewardCard
                     projectionStrip
@@ -36,12 +51,12 @@ struct ImpactView: View {
                 .padding(.bottom, 28)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("Your Impact")
+            .navigationTitle("Impact")
             .sheet(isPresented: $showingRewardEditor) {
                 RewardGoalEditorSheet()
                     .environmentObject(store)
             }
-            .alert("How Life Reclaimed Is Estimated", isPresented: $showingScienceInfo) {
+            .alert("How Life Time Reclaimed Is Estimated", isPresented: $showingScienceInfo) {
                 Button("Got It", role: .cancel) {}
             } message: {
                 Text(store.profile.nicotineType.lifetimeProjectionNote)
@@ -49,14 +64,14 @@ struct ImpactView: View {
         }
     }
 
-    // MARK: - Life Time Reclaimed Hero Card
+    // MARK: - Life Time Reclaimed
 
     private var lifeReclaimedCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Life Time Reclaimed", systemImage: "heart.circle.fill")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.teal)
+                Text("LIFE_RECLAIMED")
+                    .font(.system(.caption, design: .monospaced).weight(.bold))
+                    .foregroundStyle(CRTheme.sky)
                 Spacer()
                 Button {
                     showingScienceInfo = true
@@ -66,60 +81,47 @@ struct ImpactView: View {
                 }
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("+\(QuitStats.formatReclaimedDuration(minutes: stats.lifeMinutesReclaimed))")
-                    .font(.system(size: 36, weight: .bold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(.primary)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(QuitStats.formatCompactDuration(minutes: stats.lifeMinutesReclaimed))
+                    .font(.system(size: 34, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
                 Text("estimated")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Text("Every clean day adds back both long-term health longevity and real hours of daily freedom.")
-                .font(.footnote)
+            PixelSegmentedMeter(progress: lifeCycleProgress, color: CRTheme.sky, segments: 16)
+
+            Text("Staying clean 10 years projects +\(String(format: "%.1f", stats.tenYearLifeYearsProjected)) years of life expectancy reclaimed.")
+                .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
-            Divider()
-
-            HStack(spacing: 12) {
-                miniMetric(
-                    title: "Daily Habit Time Freed",
-                    value: QuitStats.formatReclaimedDuration(minutes: stats.activeMinutesReclaimed)
-                )
-                miniMetric(
-                    title: "1-Year Est. Gain",
-                    value: String(format: "+%.1f days", stats.oneYearLifeDaysProjected)
-                )
-                miniMetric(
-                    title: "10-Year Est. Gain",
-                    value: String(format: "+%.2f yrs", stats.tenYearLifeYearsProjected)
-                )
+            HStack {
+                Text("\(store.profile.nicotineType.unitPlural.uppercased())_SKIPPED")
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(Int(stats.unitsAvoided.rounded(.down)))")
+                    .font(.system(.caption, design: .monospaced).weight(.bold))
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private func miniMetric(title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(value)
-                .font(.subheadline.weight(.bold).monospacedDigit())
-            Text(title)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    // MARK: - Money Saved & Reward Goal
+    // MARK: - Money Saved & Reward
 
     private var moneyAndRewardCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Money Saved", systemImage: "dollarsign.circle.fill")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.green)
+                Text("SAVED_CASH")
+                    .font(.system(.caption, design: .monospaced).weight(.bold))
+                    .foregroundStyle(CRTheme.amber)
                 Spacer()
                 Button("Edit Goal") {
                     showingRewardEditor = true
@@ -128,67 +130,69 @@ struct ImpactView: View {
             }
 
             HStack(alignment: .firstTextBaseline) {
-                Text(formatCurrency(stats.moneySaved))
-                    .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                Text(QuitStats.formatCompactMoney(stats.moneySaved))
+                    .font(.system(size: 34, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
                 Spacer()
-                Text("\(formatCurrency(stats.dailySpend))/day")
-                    .font(.caption.weight(.semibold))
+                Text(String(format: "$%.2f / day", stats.dailySpend))
+                    .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(.secondary)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Reward: \(store.profile.rewardTitle)")
-                        .font(.subheadline.weight(.semibold))
-                    Spacer()
-                    Text("\(Int((rewardProgress * 100).rounded()))%")
-                        .font(.caption.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.green)
-                }
+            PixelSegmentedMeter(progress: rewardProgress, color: CRTheme.amber, segments: 16)
 
-                ProgressView(value: rewardProgress)
-                    .tint(.green)
-
-                HStack {
-                    Text(rewardProgress >= 1.0 ? "Funded! Treat yourself guilt-free." : "\(formatCurrency(max(0, store.profile.rewardCost - stats.moneySaved))) to go")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text("Target \(formatCurrency(store.profile.rewardCost))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+            HStack {
+                Text("Goal · \(store.profile.rewardTitle) ($\(Int(store.profile.rewardCost)))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(Int((rewardProgress * 100).rounded()))%")
+                    .font(.system(.caption, design: .monospaced).weight(.bold))
+                    .foregroundStyle(CRTheme.amber)
             }
-            .padding(12)
-            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            HStack {
+                Text("CRAVINGS_BEATEN")
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(store.profile.cravingsDefeated.count)")
+                    .font(.system(.caption, design: .monospaced).weight(.bold))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    // MARK: - Savings Projection Strip
+    // MARK: - Projections
 
     private var projectionStrip: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Projected Cash Kept")
-                .font(.subheadline.weight(.bold))
+        VStack(alignment: .leading, spacing: 12) {
+            Text("PROJECTED_SAVINGS")
+                .font(.system(.caption, design: .monospaced).weight(.bold))
+                .foregroundStyle(.secondary)
 
-            HStack(spacing: 10) {
-                projectionPill(label: "30 Days", amount: stats.dailySpend * 30)
-                projectionPill(label: "90 Days", amount: stats.dailySpend * 90)
-                projectionPill(label: "1 Year", amount: stats.dailySpend * 365)
+            HStack(spacing: 8) {
+                projBox(label: "30D", amount: stats.dailySpend * 30)
+                projBox(label: "90D", amount: stats.dailySpend * 90)
+                projBox(label: "1YR", amount: stats.dailySpend * 365)
             }
         }
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private func projectionPill(label: String, amount: Double) -> some View {
+    private func projBox(label: String, amount: Double) -> some View {
         VStack(spacing: 4) {
-            Text(formatCurrency(amount, wholeDollars: true))
-                .font(.headline.monospacedDigit())
+            Text(QuitStats.formatCompactMoney(amount))
+                .font(.system(.headline, design: .monospaced).weight(.bold))
             Text(label)
-                .font(.caption2)
+                .font(.system(.caption2, design: .monospaced))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -196,51 +200,48 @@ struct ImpactView: View {
         .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    // MARK: - Craving Triggers Card
+    // MARK: - Trigger Map
 
     private var cravingTriggersCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Cravings Defeated", systemImage: "shield.checkered")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.orange)
+                Text("TRIGGER_MAP")
+                    .font(.system(.caption, design: .monospaced).weight(.bold))
+                    .foregroundStyle(CRTheme.emerald)
                 Spacer()
-                Text("\(store.profile.cravingsDefeated.count) total")
-                    .font(.caption.weight(.semibold))
+                Text("\(store.profile.cravingsDefeated.count) wins · \(store.profile.slipHistory.count) slips")
+                    .font(.system(.caption2, design: .monospaced))
                     .foregroundStyle(.secondary)
             }
 
             if triggerBreakdown.isEmpty {
-                Text("Whenever a craving hits, tap \"Having a Craving?\" on the Today tab. Each wave you survive will map your top triggers here.")
-                    .font(.footnote)
+                Text("Use Craving Rescue or Log Slip when urges hit—your top nicotine triggers will automatically map here.")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
                 let topCount = max(1, triggerBreakdown.first?.count ?? 1)
-                ForEach(triggerBreakdown.prefix(5), id: \.trigger) { item in
+                ForEach(triggerBreakdown.prefix(4), id: \.trigger) { item in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Label(item.trigger.rawValue, systemImage: item.trigger.systemImage)
-                                .font(.footnote.weight(.medium))
+                                .font(.caption.weight(.medium))
                             Spacer()
                             Text("\(item.count)")
-                                .font(.footnote.weight(.bold).monospacedDigit())
+                                .font(.system(.caption, design: .monospaced).weight(.bold))
                                 .foregroundStyle(.secondary)
                         }
-                        ProgressView(value: Double(item.count) / Double(topCount))
-                            .tint(.orange)
+                        PixelSegmentedMeter(
+                            progress: Double(item.count) / Double(topCount),
+                            color: CRTheme.emerald,
+                            segments: 14
+                        )
                     }
                 }
             }
         }
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private func formatCurrency(_ value: Double, wholeDollars: Bool = false) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.maximumFractionDigits = (wholeDollars || value >= 100) ? 0 : 2
-        return formatter.string(from: NSNumber(value: value)) ?? String(format: "$%.2f", value)
     }
 }
 
@@ -267,16 +268,18 @@ private struct RewardGoalEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button { dismiss() } label: { Label("Cancel", systemImage: "xmark") }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-                        store.profile.rewardTitle = cleanTitle.isEmpty ? "Personal Reward" : cleanTitle
+                    Button {
+                        let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
+                        store.profile.rewardTitle = clean.isEmpty ? "Weekend Trip" : clean
                         if let val = Double(costText), val > 0 {
                             store.profile.rewardCost = val
                         }
                         dismiss()
+                    } label: {
+                        Label("Save", systemImage: "checkmark")
                     }
                 }
             }

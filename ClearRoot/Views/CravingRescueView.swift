@@ -124,6 +124,7 @@ struct CravingRescueView: View {
                         .padding(.vertical, 13)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(CRTheme.emerald)
 
                     Button {
                         isRunning.toggle()
@@ -138,12 +139,11 @@ struct CravingRescueView: View {
             }
             .background(Color(.systemGroupedBackground))
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button {
                         dismiss()
                     } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+                        Label("Close", systemImage: "xmark")
                     }
                 }
             }

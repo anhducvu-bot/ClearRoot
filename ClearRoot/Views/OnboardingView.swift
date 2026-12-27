@@ -5,20 +5,19 @@ struct OnboardingView: View {
 
     @State private var step: Int = 0
     @State private var nicotineType: NicotineType = .cigarettes
-    @State private var usageAmount: Double = 12.0 // cigarettes/day, pouches/day, or pods/week
+    @State private var usageAmount: Double = 12.0
     @State private var costPerPackage: Double = 10.50
     @State private var quitDate: Date = Date()
-    @State private var selectedPlant: PlantSpeciesID = .sunflower
-    @State private var rewardTitle: String = "New Headphones"
-    @State private var rewardCost: Double = 200.0
+    @State private var selectedPlant: PlantSpeciesID = .oakTree
+    @State private var rewardTitle: String = "Weekend Trip"
+    @State private var rewardCost: Double = 250.0
 
     var body: some View {
         VStack(spacing: 0) {
-            // Top step indicator
             HStack(spacing: 8) {
                 ForEach(0..<3, id: \.self) { idx in
                     Capsule()
-                        .fill(idx <= step ? Color("AccentColor") : Color(.tertiarySystemFill))
+                        .fill(idx <= step ? CRTheme.emerald : Color(.tertiarySystemFill))
                         .frame(height: 5)
                 }
             }
@@ -33,7 +32,6 @@ struct OnboardingView: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
             .animation(.easeInOut(duration: 0.25), value: step)
 
-            // Bottom action bar
             HStack(spacing: 12) {
                 if step > 0 {
                     Button("Back") {
@@ -55,6 +53,7 @@ struct OnboardingView: View {
                         .padding(.vertical, 12)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(CRTheme.emerald)
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 16)
@@ -62,28 +61,25 @@ struct OnboardingView: View {
         .background(Color(.systemGroupedBackground))
     }
 
-    // MARK: - Step 1: Habit Type
-
     private var stepOneHabit: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Image(systemName: "leaf.fill")
-                        .font(.system(size: 40))
-                        .foregroundStyle(Color("AccentColor"))
+                    PixelSpriteIcon(kind: .leaf, color: CRTheme.emerald, size: 36)
                         .padding(.top, 16)
 
-                    Text("Welcome to ClearRoot")
+                    Text("ClearRoot")
                         .font(.largeTitle.weight(.bold))
 
-                    Text("Quit cold turkey with a real plant growing 1:1 with your clean days—and real daily updates on how your body is healing.")
+                    Text("Cold-turkey nicotine tracker with a real pixel plant growing 1:1 with your clean days and live biological recovery clocks.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("What are you quitting?")
-                        .font(.headline)
+                    Text("WHAT ARE YOU QUITTING?")
+                        .font(.system(.caption, design: .monospaced).weight(.semibold))
+                        .foregroundStyle(.secondary)
 
                     ForEach(NicotineType.allCases) { type in
                         let selected = nicotineType == type
@@ -95,12 +91,9 @@ struct OnboardingView: View {
                             HStack(spacing: 14) {
                                 Image(systemName: type.systemImage)
                                     .font(.title3)
-                                    .foregroundStyle(selected ? .white : Color("AccentColor"))
-                                    .frame(width: 42, height: 42)
-                                    .background(
-                                        selected ? Color("AccentColor") : Color("AccentColor").opacity(0.14),
-                                        in: Circle()
-                                    )
+                                    .foregroundStyle(selected ? .white : CRTheme.emerald)
+                                    .frame(width: 40, height: 40)
+                                    .background(selected ? CRTheme.emerald : CRTheme.emerald.opacity(0.14), in: Circle())
 
                                 Text(type.displayName)
                                     .font(.headline)
@@ -109,13 +102,13 @@ struct OnboardingView: View {
                                 Spacer()
 
                                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(selected ? Color("AccentColor") : .secondary)
+                                    .foregroundStyle(selected ? CRTheme.emerald : .secondary)
                             }
                             .padding(14)
                             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .stroke(selected ? Color("AccentColor") : .clear, lineWidth: 2)
+                                    .stroke(selected ? CRTheme.emerald : .clear, lineWidth: 1.5)
                             )
                         }
                         .buttonStyle(.plain)
@@ -127,36 +120,34 @@ struct OnboardingView: View {
         }
     }
 
-    // MARK: - Step 2: Baseline & Quit Date
-
     private var stepTwoBaseline: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Your Baseline")
                         .font(.largeTitle.weight(.bold))
                         .padding(.top, 16)
-                    Text("Used to calculate money saved and estimated life time reclaimed—everything stays 100% private on your iPhone.")
+                    Text("Calculates money saved and estimated life time back. Stays 100% private on your iPhone.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
 
-                VStack(spacing: 14) {
+                VStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Text(nicotineType.dailyInputPrompt)
                                 .font(.subheadline.weight(.semibold))
                             Spacer()
                             Text(nicotineType == .vaping ? String(format: "%.1f", usageAmount) : "\(Int(usageAmount))")
-                                .font(.headline.monospacedDigit())
-                                .foregroundStyle(Color("AccentColor"))
+                                .font(.system(.headline, design: .monospaced))
+                                .foregroundStyle(CRTheme.emerald)
                         }
                         Slider(
                             value: $usageAmount,
                             in: nicotineType == .vaping ? 0.5...14.0 : 1...40,
                             step: nicotineType == .vaping ? 0.5 : 1
                         )
-                        .tint(Color("AccentColor"))
+                        .tint(CRTheme.emerald)
                     }
                     .padding(14)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -167,11 +158,11 @@ struct OnboardingView: View {
                                 .font(.subheadline.weight(.semibold))
                             Spacer()
                             Text(String(format: "$%.2f", costPerPackage))
-                                .font(.headline.monospacedDigit())
-                                .foregroundStyle(Color("AccentColor"))
+                                .font(.system(.headline, design: .monospaced))
+                                .foregroundStyle(CRTheme.emerald)
                         }
                         Slider(value: $costPerPackage, in: 2...35, step: 0.5)
-                            .tint(Color("AccentColor"))
+                            .tint(CRTheme.emerald)
                     }
                     .padding(14)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -187,16 +178,16 @@ struct OnboardingView: View {
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("First Reward to Save For (Optional)")
+                        Text("Reward Goal (Optional)")
                             .font(.subheadline.weight(.semibold))
-                        TextField("e.g., Running Shoes, Trip", text: $rewardTitle)
+                        TextField("e.g., Weekend Trip, Headphones", text: $rewardTitle)
                             .textFieldStyle(.roundedBorder)
                         HStack {
                             Text("Target: $\(Int(rewardCost))")
-                                .font(.caption.weight(.semibold))
+                                .font(.system(.caption, design: .monospaced))
                                 .foregroundStyle(.secondary)
                             Slider(value: $rewardCost, in: 25...1000, step: 25)
-                                .tint(.green)
+                                .tint(CRTheme.amber)
                         }
                     }
                     .padding(14)
@@ -208,28 +199,32 @@ struct OnboardingView: View {
         }
     }
 
-    // MARK: - Step 3: Real Plant Choice
-
     private var stepThreePlant: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Pick Your Plant")
+                    Text("Pick Your Specimen")
                         .font(.largeTitle.weight(.bold))
                         .padding(.top, 16)
-                    Text("Each plant grows on its real botanical schedule—day for day. When you harvest one, you can plant the next!")
+                    Text("Grows slowly pixel by pixel on its real botanical cycle—day for day.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
 
-                // Live miniature mature preview of selected plant
-                PlantCanvasView(
-                    speciesID: selectedPlant,
-                    plantDays: PlantCatalog.species(for: selectedPlant).cycleDays,
-                    airClarity: 1.0
-                )
-                .frame(height: 170)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                HStack {
+                    Spacer()
+                    PixelPlantCanvas(
+                        speciesID: selectedPlant,
+                        progress: 1.0,
+                        isWilted: false,
+                        waterBurstTrigger: 0
+                    )
+                    .frame(width: 136, height: 136)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(CRTheme.emerald, lineWidth: 5))
+                    Spacer()
+                }
+                .padding(.vertical, 4)
 
                 VStack(spacing: 10) {
                     ForEach(PlantCatalog.all) { species in
@@ -244,11 +239,11 @@ struct OnboardingView: View {
                                             .font(.headline)
                                             .foregroundStyle(.primary)
                                         Text(species.idealGoalLabel)
-                                            .font(.caption2.weight(.bold))
+                                            .font(.system(.caption2, design: .monospaced).weight(.bold))
                                             .padding(.horizontal, 7)
                                             .padding(.vertical, 3)
-                                            .background(Color("AccentColor").opacity(0.14), in: Capsule())
-                                            .foregroundStyle(Color("AccentColor"))
+                                            .background(CRTheme.emerald.opacity(0.14), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                                            .foregroundStyle(CRTheme.emerald)
                                     }
                                     Text(species.tagline)
                                         .font(.caption)
@@ -256,13 +251,13 @@ struct OnboardingView: View {
                                 }
                                 Spacer()
                                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(selected ? Color("AccentColor") : .secondary)
+                                    .foregroundStyle(selected ? CRTheme.emerald : .secondary)
                             }
                             .padding(14)
                             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .stroke(selected ? Color("AccentColor") : .clear, lineWidth: 2)
+                                    .stroke(selected ? CRTheme.emerald : .clear, lineWidth: 1.5)
                             )
                         }
                         .buttonStyle(.plain)

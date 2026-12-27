@@ -10,6 +10,20 @@ struct BodyClock: Identifiable, Equatable {
     let shortDescription: String
     let completedMessage: String
 
+    var shortTitle: String {
+        switch id {
+        case "co_clear": return "CO Clear"
+        case "nicotine_zero": return "0% Nicotine"
+        case "taste_buds": return "Taste Buds"
+        case "skin_turnover": return "Skin Renewal"
+        case "lung_cilia": return "Lung Cilia"
+        case "dopamine_reset": return "Dopamine Reset"
+        case "rbc_turnover": return "Fresh RBCs"
+        case "heart_year": return "1-Yr Heart"
+        default: return title
+        }
+    }
+
     func progress(elapsedHours: Double) -> Double {
         min(1.0, max(0.0, elapsedHours / targetHours))
     }

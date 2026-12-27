@@ -60,7 +60,7 @@ enum NicotineType: String, CaseIterable, Codable, Identifiable {
     var defaultDailyUnits: Double {
         switch self {
         case .cigarettes: return 12
-        case .vaping: return 0.5 // ~3.5 pods/week
+        case .vaping: return 0.5
         case .pouches: return 8
         }
     }
@@ -82,17 +82,14 @@ enum NicotineType: String, CaseIterable, Codable, Identifiable {
     }
 
     /// Research-based estimated minutes of life expectancy reclaimed per unit avoided.
-    /// Cigarettes use the classic BMJ estimate (~11 min/cigarette; newer UCL estimates are even higher).
-    /// Vaping and pouches focus primarily on active daily time reclaimed plus conservative cardiovascular risk reduction.
     var estimatedLifeMinutesPerUnit: Double {
         switch self {
         case .cigarettes: return 11.0
-        case .vaping: return 90.0   // per pod/disposable (~equivalent to ~1 pack active & cardiovascular impact)
-        case .pouches: return 3.5   // conservative vascular + active time estimate per pouch
+        case .vaping: return 90.0
+        case .pouches: return 3.5
         }
     }
 
-    /// Active minutes spent using/managing the habit per unit (breaks, stepping outside, buying, charging).
     var activeMinutesPerUnit: Double {
         switch self {
         case .cigarettes: return 6.0
@@ -101,43 +98,42 @@ enum NicotineType: String, CaseIterable, Codable, Identifiable {
         }
     }
 
-    /// Lifetime expectancy years associated with quitting (epidemiological adult-quitter benchmark).
     var lifetimeProjectionNote: String {
         switch self {
         case .cigarettes:
-            return "Based on BMJ epidemiology (~11 min per cigarette avoided). Large population studies (NEJM / CDC) also show quitting smoking in adulthood can reclaim up to 9–10 years of life expectancy."
+            return "Based on BMJ epidemiology (~11 min per cigarette avoided). Large studies also show quitting smoking in adulthood can reclaim up to 9–10 years of life expectancy."
         case .vaping:
-            return "Combines active daily time reclaimed from vaping sessions with a conservative health-time estimate. Long-term vaping mortality data is still emerging, so treat this as a motivational estimate."
+            return "Combines active daily habit time reclaimed with a conservative cardiovascular health-time estimate."
         case .pouches:
-            return "Combines active habit time reclaimed with a conservative cardiovascular estimate. Oral nicotine carries lower lung risk than smoking, while quitting still reduces heart rate and blood pressure load."
+            return "Combines active habit time reclaimed with a conservative vascular health estimate."
         }
     }
 }
 
-// MARK: - Craving Log
+// MARK: - Triggers, Cravings & Honest Slip Logs
 
 enum CravingTrigger: String, CaseIterable, Codable, Identifiable {
     case stress = "Stress"
-    case afterMeal = "After a Meal"
-    case morning = "Morning Routine"
+    case social = "Social"
+    case drinks = "Drinks"
+    case afterMeal = "After Meal"
+    case morning = "Morning"
     case boredom = "Boredom"
-    case social = "Social / Out"
     case driving = "Driving"
-    case coffee = "Coffee / Drink"
-    case other = "Other"
+    case habit = "Habit"
 
     var id: String { rawValue }
 
     var systemImage: String {
         switch self {
         case .stress: return "bolt.heart.fill"
+        case .social: return "person.2.fill"
+        case .drinks: return "cup.and.saucer.fill"
         case .afterMeal: return "fork.knife"
         case .morning: return "sunrise.fill"
         case .boredom: return "hourglass"
-        case .social: return "person.2.fill"
         case .driving: return "car.fill"
-        case .coffee: return "cup.and.saucer.fill"
-        case .other: return "sparkles"
+        case .habit: return "repeat"
         }
     }
 }
@@ -156,7 +152,19 @@ struct CravingEntry: Codable, Identifiable, Equatable {
     }
 }
 
-// MARK: - Greenhouse Harvest Record
+struct SlipEntry: Codable, Identifiable, Equatable {
+    let id: UUID
+    let date: Date
+    let quitDayIndex: Int
+    let trigger: CravingTrigger
+
+    init(id: UUID = UUID(), date: Date = Date(), quitDayIndex: Int, trigger: CravingTrigger) {
+        self.id = id
+        self.date = date
+        self.quitDayIndex = quitDayIndex
+        self.trigger = trigger
+    }
+}
 
 struct HarvestedPlant: Codable, Identifiable, Equatable {
     let id: UUID
@@ -182,13 +190,19 @@ struct UserProfile: Codable, Equatable {
     var unitsPerPackage: Double = 20.0
     var costPerPackage: Double = 10.50
 
-    // Plant tracking (plantStartDate lets user harvest and start a new plant without losing quit streak)
-    var activePlantID: PlantSpeciesID = .sunflower
+    // Botanical state
+    var activePlantID: PlantSpeciesID = .oakTree
     var plantStartDate: Date = Date()
     var harvestedPlants: [HarvestedPlant] = []
 
+    // Daily check-in ("CLEAN TODAY") & Honest Slip ("Wilt 24h & Revive") tracking
+    var checkedInDayIndices: Set<Int> = []
+    var slipHistory: [SlipEntry] = []
+    var wiltedUntil: Date? = nil
+    var lastNicotineIntakeDate: Date? = nil
+
     // Reward goal
-    var rewardTitle: String = "Weekend Getaway"
+    var rewardTitle: String = "Weekend Trip"
     var rewardCost: Double = 250.0
 
     // History
@@ -196,7 +210,7 @@ struct UserProfile: Codable, Equatable {
     var bestStreakSeconds: TimeInterval = 0
     var totalAttempts: Int = 1
 
-    // Optional preview offset (days) so user can inspect future plant stages & facts
+    // Optional preview offset (days) so user can inspect future pixel growth & body clocks
     var previewDayOffset: Double = 0
 }
 
@@ -206,9 +220,7 @@ struct QuitStats {
     let elapsedSeconds: TimeInterval
     let elapsedDaysExact: Double
     let wholeDays: Int
-    let hoursRemainder: Int
-    let minutesRemainder: Int
-    let secondsRemainder: Int
+    let detoxHoursElapsed: Double
 
     let unitsAvoided: Double
     let moneySaved: Double
@@ -216,23 +228,25 @@ struct QuitStats {
     let lifeMinutesReclaimed: Double
     let activeMinutesReclaimed: Double
 
-    /// Projected life years reclaimed over 10 smoke-free years at previous usage rate.
     let tenYearLifeYearsProjected: Double
-    /// Projected life years reclaimed over 1 smoke-free year at previous usage rate.
     let oneYearLifeDaysProjected: Double
 
     static func compute(profile: UserProfile, now: Date) -> QuitStats {
         let rawElapsed = max(0, now.timeIntervalSince(profile.quitDate))
-        let elapsed = rawElapsed + max(0, profile.previewDayOffset) * 86_400
+        let previewSec = max(0, profile.previewDayOffset) * 86_400
+        let elapsed = rawElapsed + previewSec
         let daysExact = elapsed / 86_400
+        let wholeDays = Int(elapsed) / 86_400
 
-        let totalSec = Int(elapsed)
-        let d = totalSec / 86_400
-        let h = (totalSec % 86_400) / 3_600
-        let m = (totalSec % 3_600) / 60
-        let s = totalSec % 60
+        // Honest biological detox clock resets if a quick slip occurred
+        let detoxStart = profile.lastNicotineIntakeDate ?? profile.quitDate
+        let detoxElapsedSec = max(0, now.timeIntervalSince(detoxStart)) + previewSec
+        let detoxHours = detoxElapsedSec / 3_600.0
 
-        let unitsAvoided = daysExact * max(0, profile.dailyUnits)
+        // Deduct quick slips honestly (1 unit per logged slip)
+        let slipPenaltyUnits = Double(profile.slipHistory.count)
+        let unitsAvoided = max(0, daysExact * max(0, profile.dailyUnits) - slipPenaltyUnits)
+
         let safePkgUnits = max(0.1, profile.unitsPerPackage)
         let costPerUnit = max(0, profile.costPerPackage) / safePkgUnits
         let dailySpend = max(0, profile.dailyUnits) * costPerUnit
@@ -248,10 +262,8 @@ struct QuitStats {
         return QuitStats(
             elapsedSeconds: elapsed,
             elapsedDaysExact: daysExact,
-            wholeDays: d,
-            hoursRemainder: h,
-            minutesRemainder: m,
-            secondsRemainder: s,
+            wholeDays: wholeDays,
+            detoxHoursElapsed: detoxHours,
             unitsAvoided: unitsAvoided,
             moneySaved: moneySaved,
             dailySpend: dailySpend,
@@ -262,23 +274,32 @@ struct QuitStats {
         )
     }
 
-    static func formatReclaimedDuration(minutes: Double) -> String {
+    /// Clean, compact display string for rings ("0m", "6h", "1d", "12d", "1.2y" — no "+1d 0h" clutter).
+    static func formatCompactDuration(minutes: Double) -> String {
         if minutes < 60 {
             return "\(Int(minutes.rounded()))m"
         }
-        let totalHours = minutes / 60.0
-        if totalHours < 24 {
-            let h = Int(totalHours)
-            let m = Int((minutes - Double(h * 60)).rounded())
-            return m > 0 ? "\(h)h \(m)m" : "\(h)h"
+        let hrs = minutes / 60.0
+        if hrs < 24 {
+            return "\(Int(hrs.rounded()))h"
         }
-        let totalDays = totalHours / 24.0
-        if totalDays < 365 {
-            let d = Int(totalDays)
-            let h = Int((totalHours - Double(d * 24)).rounded())
-            return h > 0 ? "\(d)d \(h)h" : "\(d) days"
+        let days = hrs / 24.0
+        if days < 365 {
+            return "\(Int(days))d"
         }
-        let years = totalDays / 365.25
-        return String(format: "%.2f yrs", years)
+        return String(format: "%.1fy", days / 365.25)
+    }
+
+    static func formatCompactMoney(_ value: Double) -> String {
+        return "$\(Int(value.rounded()))"
+    }
+
+    /// Approximate blood nicotine level remaining based on ~2-hour biological half-life.
+    var nicotinePercentString: String {
+        if detoxHoursElapsed >= 72 { return "0.0%" }
+        if detoxHoursElapsed >= 48 { return "2%" }
+        if detoxHoursElapsed >= 24 { return "12%" }
+        if detoxHoursElapsed >= 8 { return "48%" }
+        return "85%"
     }
 }

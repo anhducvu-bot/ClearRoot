@@ -2,47 +2,88 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var store: QuitStore
-    @State private var showingResetAlert = false
+    @State private var showingSlipSheet = false
     @State private var costText: String = ""
     @State private var dailyText: String = ""
 
     var body: some View {
         NavigationStack {
             Form {
-                greenhouseSection
-                plantPickerSection
-                habitSection
+                specimenSection
+                greenhouseShelfSection
+                habitProfileSection
                 previewSection
-                freshStartSection
+                slipAndResetSection
             }
-            .navigationTitle("Greenhouse")
+            .navigationTitle("Garden")
             .onAppear {
                 syncTextFields()
             }
-            .alert("Start Fresh Today?", isPresented: $showingResetAlert) {
-                Button("Cancel", role: .cancel) {}
-                Button("Reset Quit Clock", role: .destructive) {
-                    store.recordFreshStart()
-                }
-            } message: {
-                Text("Slips happen—quitting is a skill. Your best streak and defeated cravings stay saved while your clock and current plant start fresh right now.")
+            .sheet(isPresented: $showingSlipSheet) {
+                SlipCheckInSheet()
+                    .environmentObject(store)
             }
+        }
+    }
+
+    // MARK: - Specimen Picker
+
+    private var specimenSection: some View {
+        Section {
+            ForEach(PlantCatalog.all) { species in
+                let active = store.profile.activePlantID == species.id
+                let prog = species.progress(forPlantDay: store.activePlantDays)
+
+                Button {
+                    store.switchPlant(to: species.id, resetPlantClock: false)
+                } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(species.codeName)
+                                    .font(.system(.caption2, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                                Text(species.commonName)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                            }
+                            Spacer()
+                            Text(active ? "ACTIVE" : "\(Int(species.cycleDays))D")
+                                .font(.system(.caption2, design: .monospaced).weight(.bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(
+                                    active ? CRTheme.emerald : Color(.tertiarySystemGroupedBackground),
+                                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                )
+                                .foregroundStyle(active ? .white : .secondary)
+                        }
+                        PixelSegmentedMeter(progress: prog, color: active ? CRTheme.emerald : .secondary, segments: 14)
+                    }
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.plain)
+            }
+        } header: {
+            Text("Pixel Specimen")
+        } footer: {
+            Text("Switching specimens preserves your clean days and maps them 1:1 onto that plant's real botanical cycle.")
         }
     }
 
     // MARK: - Harvested Greenhouse Shelf
 
-    private var greenhouseSection: some View {
+    private var greenhouseShelfSection: some View {
         Section {
             if store.profile.harvestedPlants.isEmpty {
                 HStack(spacing: 12) {
                     Image(systemName: "leaf.circle")
                         .font(.title2)
-                        .foregroundStyle(Color("AccentColor"))
+                        .foregroundStyle(CRTheme.emerald)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Your Greenhouse Shelf")
+                        Text("Harvest Shelf")
                             .font(.subheadline.weight(.semibold))
-                        Text("Complete your current \(Int(store.activePlant.cycleDays))-day \(store.activePlant.commonName) to harvest and display it here.")
+                        Text("Complete your \(Int(store.activePlant.cycleDays))-day \(store.activePlant.commonName) to collect it here.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -53,11 +94,11 @@ struct SettingsView: View {
                     let species = PlantCatalog.species(for: item.speciesID)
                     HStack {
                         Image(systemName: "trophy.fill")
-                            .foregroundStyle(.yellow)
+                            .foregroundStyle(CRTheme.amber)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(species.commonName)
                                 .font(.subheadline.weight(.semibold))
-                            Text("Harvested on Quit Day \(item.quitDayAtHarvest)")
+                            Text("Harvested on Day \(item.quitDayAtHarvest)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -69,45 +110,13 @@ struct SettingsView: View {
                 }
             }
         } header: {
-            Text("Harvested Plants (\(store.profile.harvestedPlants.count))")
-        }
-    }
-
-    // MARK: - Active Plant Picker
-
-    private var plantPickerSection: some View {
-        Section {
-            ForEach(PlantCatalog.all) { species in
-                Button {
-                    store.switchPlant(to: species.id, resetPlantClock: false)
-                } label: {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(species.commonName)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                            Text("\(species.idealGoalLabel) • \(species.tagline)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if store.profile.activePlantID == species.id {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(Color("AccentColor"))
-                        }
-                    }
-                }
-            }
-        } header: {
-            Text("Active Plant Cycle")
-        } footer: {
-            Text("Switching plants keeps your real quit days intact and matches your current progress to that plant's real botanical cycle.")
+            Text("Harvested (\(store.profile.harvestedPlants.count))")
         }
     }
 
     // MARK: - Habit Profile
 
-    private var habitSection: some View {
+    private var habitProfileSection: some View {
         Section("Quit Profile") {
             DatePicker(
                 "Quit Date & Time",
@@ -161,21 +170,21 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Time-Travel Preview
+    // MARK: - Growth Preview
 
     private var previewSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Preview Future Day")
+                    Text("Time-Travel Preview")
                     Spacer()
-                    Text("+\(Int(store.profile.previewDayOffset)) days")
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(store.profile.previewDayOffset > 0 ? .orange : .secondary)
+                    Text("+\(Int(store.profile.previewDayOffset))D")
+                        .font(.system(.subheadline, design: .monospaced).weight(.semibold))
+                        .foregroundStyle(store.profile.previewDayOffset > 0 ? CRTheme.amber : .secondary)
                 }
 
                 Slider(value: $store.profile.previewDayOffset, in: 0...120, step: 1)
-                    .tint(.orange)
+                    .tint(CRTheme.amber)
             }
 
             if store.profile.previewDayOffset > 0 {
@@ -186,30 +195,32 @@ struct SettingsView: View {
         } header: {
             Text("Growth Preview")
         } footer: {
-            Text("Scrub forward to preview how your plant blooms and how body renewal clocks progress over 30, 60, 90, and 120 days.")
+            Text("Scrub forward to preview pixel plant stages and body clocks across 30, 60, 90, and 120 days.")
         }
     }
 
-    // MARK: - Fresh Start
+    // MARK: - Honest Slip & Past Attempts
 
-    private var freshStartSection: some View {
+    private var slipAndResetSection: some View {
         Section {
             if store.profile.bestStreakSeconds > 0 {
                 HStack {
                     Text("Best Previous Streak")
                     Spacer()
-                    Text(QuitStats.formatReclaimedDuration(minutes: store.profile.bestStreakSeconds / 60.0))
+                    Text(QuitStats.formatCompactDuration(minutes: store.profile.bestStreakSeconds / 60.0))
+                        .font(.system(.subheadline, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }
             }
 
-            Button(role: .destructive) {
-                showingResetAlert = true
+            Button {
+                showingSlipSheet = true
             } label: {
-                Label("Slip-Up? Start Fresh Today", systemImage: "arrow.counterclockwise")
+                Label("Log a Slip or Start Fresh", systemImage: "exclamationmark.bubble")
+                    .foregroundStyle(CRTheme.amber)
             }
         } footer: {
-            Text("Attempt #\(store.profile.totalAttempts) • Every smoke-free hour still strengthened your body.")
+            Text("Attempt #\(store.profile.totalAttempts) · Quick Slip wilts your plant 24h instead of erasing your progress.")
         }
     }
 
