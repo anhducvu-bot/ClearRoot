@@ -9,7 +9,7 @@ on:
 
 jobs:
   generate-xcodeproj:
-    runs-on: xcode-27
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
