@@ -1,0 +1,52 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app (Release)
+        run: |
+          xcodebuild \
+            -project ClearRoot.xcodeproj \
+            -scheme ClearRoot \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Package ClearRoot.ipa
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/ClearRoot.app"
+          test -d "$APP_PATH"
+          rm -rf Payload ClearRoot.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r -y ClearRoot.ipa Payload
+          ls -lh ClearRoot.ipa
+
+      - name: Upload ClearRoot.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClearRoot-iOS-IPA
+          path: ClearRoot.ipa
+          retention-days: 30
