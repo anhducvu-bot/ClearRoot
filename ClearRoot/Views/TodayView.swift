@@ -122,23 +122,25 @@ struct TodayView: View {
             : (checkedIn ? "checkmark.circle.fill" : "sparkles")
 
         return VStack(spacing: 0) {
-            // Top: Chapter badge + active chapter name + 3 rings
+            // Top: Stage badge + active plant name + 3 rings
             VStack(spacing: 12) {
                 HStack(spacing: 8) {
-                    Text("\(chapter.code) · \(store.completedChapterCount)/\(GardenCatalog.chapters.count) GROWN")
+                    Text("\(chapter.code)/\(GardenCatalog.chapters.count)")
                         .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .foregroundStyle(.secondary)
 
-                    Spacer()
+                    Spacer(minLength: 6)
 
                     Text(wilted ? "NEEDS 24H CARE" : chapter.name.uppercased())
                         .font(.system(.caption2, design: .monospaced).weight(.bold))
                         .foregroundStyle(wilted ? CRTheme.amber : CRTheme.emerald)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.85)
                 }
 
                 HStack(spacing: 8) {
@@ -249,7 +251,8 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(wilted ? "\(chapter.name) · Wilted" : "Now Growing: \(chapter.name)")
                         .font(.subheadline.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
 
                     Text(
                         wilted

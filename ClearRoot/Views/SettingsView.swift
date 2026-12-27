@@ -111,10 +111,14 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 Text("Your Living Sanctuary")
                     .font(.subheadline.weight(.semibold))
-                Spacer()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 6)
                 Text("\(store.completedChapterCount) / \(GardenCatalog.chapters.count) COMPLETE")
                     .font(.system(.caption, design: .monospaced).weight(.bold))
                     .foregroundStyle(CRTheme.emerald)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -127,7 +131,7 @@ struct SettingsView: View {
         )
     }
 
-    // MARK: - Adaptive 7-Chapter Garden Roadmap
+    // MARK: - Adaptive 7-Stage Garden Roadmap
 
     private var roadmapSection: some View {
         let cols = isRegular
@@ -139,10 +143,12 @@ struct SettingsView: View {
                 Text("GARDEN_ROADMAP")
                     .font(.system(.caption, design: .monospaced).weight(.bold))
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
                 Spacer()
                 Text("DAY \(Int(store.effectiveGardenDays.rounded(.down)))")
                     .font(.system(.caption2, design: .monospaced).weight(.semibold))
                     .foregroundStyle(CRTheme.emerald)
+                    .lineLimit(1)
             }
             .padding(.horizontal, 2)
 
@@ -179,15 +185,22 @@ struct SettingsView: View {
                     Text("\(item.code) · D\(Int(item.startDay))–D\(Int(item.endDay))")
                         .font(.system(.caption2, design: .monospaced).weight(.semibold))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                     Text(item.name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
 
                 Spacer(minLength: 4)
 
                 Text(badgeText)
                     .font(.system(.caption2, design: .monospaced).weight(.bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background(badgeBg, in: RoundedRectangle(cornerRadius: 6, style: .continuous))

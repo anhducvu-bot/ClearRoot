@@ -12,10 +12,10 @@ struct OnboardingView: View {
     @State private var rewardCost: Double = 250.0
 
     private let previewMilestones: [(badge: String, title: String, subtitle: String)] = [
-        ("DAY 07", "Clover & Daisy", "Your first smoke-free week blooms fresh clover and white-gold daisies."),
-        ("DAY 21", "Tulip & Lavender", "Taste buds renew as coral tulips and violet lavender bloom alongside."),
-        ("DAY 90", "Mammoth Sunflower", "Dopamine resets under a tall golden sunflower crowning the bed."),
-        ("YEAR 2", "Lantern Sanctuary", "Sakura, Ancient Oak, lily pond & glowing lantern complete your garden.")
+        ("DAY 07", "Wild Daisy", "Your first smoke-free week blooms fresh clover and white-gold daisies."),
+        ("DAY 21", "Red Tulip", "Taste buds renew as coral tulips and violet lavender bloom alongside."),
+        ("DAY 90", "Sunflower", "Dopamine resets under a tall golden sunflower crowning the garden."),
+        ("YEAR 2", "Stone Lantern", "Sakura, Ancient Oak, lily pond & glowing lantern complete your sanctuary.")
     ]
 
     var body: some View {
@@ -77,7 +77,7 @@ struct OnboardingView: View {
                     Text("ClearRoot")
                         .font(.largeTitle.weight(.bold))
 
-                    Text("Cold-turkey nicotine tracker with a living 7-chapter pixel garden growing 1:1 with your clean days and live biological recovery clocks.")
+                    Text("Cold-turkey nicotine tracker with a living 7-stage pixel garden growing 1:1 with your clean days and live biological recovery clocks.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -212,7 +212,7 @@ struct OnboardingView: View {
                     Text("Your Living Garden")
                         .font(.largeTitle.weight(.bold))
                         .padding(.top, 16)
-                    Text("Every smoke-free chapter adds a new pixel plant side by side—growing from an empty plot into a full sanctuary with zero resets.")
+                    Text("Every smoke-free stage adds a new pixel plant side by side—growing from an empty plot into a full sanctuary with zero resets.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -229,13 +229,17 @@ struct OnboardingView: View {
 
                     Divider()
 
-                    HStack {
+                    HStack(spacing: 8) {
                         Text("Year 2 Sanctuary Preview")
                             .font(.caption.weight(.semibold))
-                        Spacer()
-                        Text("7 CHAPTERS · ZERO RESETS")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                        Spacer(minLength: 6)
+                        Text("7 STAGES · ZERO RESETS")
                             .font(.system(.caption2, design: .monospaced).weight(.bold))
                             .foregroundStyle(CRTheme.emerald)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
@@ -252,6 +256,8 @@ struct OnboardingView: View {
                         HStack(alignment: .top, spacing: 12) {
                             Text(item.badge)
                                 .font(.system(.caption2, design: .monospaced).weight(.bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 5)
                                 .background(CRTheme.emerald.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -261,6 +267,8 @@ struct OnboardingView: View {
                                 Text(item.title)
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
                                 Text(item.subtitle)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)

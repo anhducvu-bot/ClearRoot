@@ -27,8 +27,8 @@ enum GardenCatalog {
         GardenChapter(
             id: 1,
             key: .daisy,
-            code: "CH 01",
-            name: "Clover & Daisy",
+            code: "STAGE 1",
+            name: "Wild Daisy",
             startDay: 0,
             endDay: 7,
             note: "Your first 7 smoke-free days sprout a fresh tuft of clover and white-gold daisies."
@@ -36,8 +36,8 @@ enum GardenCatalog {
         GardenChapter(
             id: 2,
             key: .tulip,
-            code: "CH 02",
-            name: "Tulip & Lavender",
+            code: "STAGE 2",
+            name: "Red Tulip",
             startDay: 7,
             endDay: 21,
             note: "As taste buds renew, coral tulips and fragrant violet lavender bloom beside your daisies."
@@ -45,8 +45,8 @@ enum GardenCatalog {
         GardenChapter(
             id: 3,
             key: .berry,
-            code: "CH 03",
-            name: "Wild Berry Bush",
+            code: "STAGE 3",
+            name: "Berry Bush",
             startDay: 21,
             endDay: 45,
             note: "Through Month 1, a lush berry shrub fills out with bright ruby and indigo berries."
@@ -54,8 +54,8 @@ enum GardenCatalog {
         GardenChapter(
             id: 4,
             key: .sunflower,
-            code: "CH 04",
-            name: "Mammoth Sunflower",
+            code: "STAGE 4",
+            name: "Sunflower",
             startDay: 45,
             endDay: 90,
             note: "Matching your 90-day dopamine reset, a tall golden sunflower crowns the garden."
@@ -63,7 +63,7 @@ enum GardenCatalog {
         GardenChapter(
             id: 5,
             key: .sakura,
-            code: "CH 05",
+            code: "STAGE 5",
             name: "Sakura Tree",
             startDay: 90,
             endDay: 180,
@@ -72,8 +72,8 @@ enum GardenCatalog {
         GardenChapter(
             id: 6,
             key: .oak,
-            code: "CH 06",
-            name: "Ancient Oak & Pond",
+            code: "STAGE 6",
+            name: "Ancient Oak",
             startDay: 180,
             endDay: 365,
             note: "At 1 full year clean, a towering oak and shimmering lily-pad pond anchor your sanctuary."
@@ -81,8 +81,8 @@ enum GardenCatalog {
         GardenChapter(
             id: 7,
             key: .lantern,
-            code: "CH 07",
-            name: "Lantern Sanctuary",
+            code: "STAGE 7",
+            name: "Stone Lantern",
             startDay: 365,
             endDay: 730,
             note: "On the road to 2 years, a warm glowing stone lantern and fireflies complete your garden."
