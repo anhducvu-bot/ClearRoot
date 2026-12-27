@@ -8,28 +8,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  generate-xcodeproj:
-    runs-on: macos-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate Xcode project
-        run: |
-          xcodegen generate
-          ls -la ClearRoot.xcodeproj
-          ls -la ClearRoot.xcodeproj/xcshareddata/xcschemes || true
-
-      - name: Upload ClearRoot.xcodeproj artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ClearRoot-xcodeproj
-          path: ClearRoot.xcodeproj
-          retention-days: 1
-
   build-ipa:
     runs-on: xcode-27
     steps:
